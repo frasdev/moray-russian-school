@@ -1,0 +1,20 @@
+{
+  "primary": {
+    "file": "ref_primary.wav",
+    "author": "namikiri",
+    "source": "https://tatoeba.org/en/sentences/show/2335296",
+    "audio_url": "https://tatoeba.org/en/audio/download/127887",
+    "license": "CC BY 2.0 FR",
+    "ref_text_raw": "Большинство программистов ненавидят отладку: делать ошибки гораздо веселее, чем отлаживать их.",
+    "ref_text_f5": "Большинств+о программ+истов ненав+идят отл+адку: д+елать ош+ибки гор+аздо весел+ее, чем отл+аживать их."
+  },
+  "secondary": {
+    "file": "ref_secondary.wav",
+    "author": "retr0ra1n",
+    "source": "https://tatoeba.org/en/sentences/show/13350033",
+    "audio_url": "https://tatoeba.org/en/audio/download/1278956",
+    "license": "CC BY 2.0 FR",
+    "ref_text_raw": "Не выходите в такую жару без головного убора.",
+    "ref_text_f5": "Не вых+одите в так+ую жар+у без головн+ого уб+ора."
+  }
+}

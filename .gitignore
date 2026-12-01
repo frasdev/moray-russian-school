@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env.local
+.env.*.local
+scripts/tts/.venv/
+scripts/tts/models/
+*.pyc
+__pycache__/
+.vite/
+tsconfig.tsbuildinfo

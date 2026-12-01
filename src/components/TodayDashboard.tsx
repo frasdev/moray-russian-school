@@ -1,0 +1,179 @@
+import { F5_VOICE_SAMPLES } from '../data/hvpt';
+import type { PaceMode, StrandType, UserSettings } from '../types';
+
+export type AppSection = 'today' | 'phase0' | 'reader' | 'srs' | 'pi' | 'metrics';
+
+interface TodayDashboardProps {
+  settings: UserSettings;
+  dueCount: number;
+  todayMinutes: number;
+  onChangePace: (pace: PaceMode) => Promise<void>;
+  onNavigate: (section: AppSection) => void;
+  onLogQuickStrand: (strand: StrandType, minutes: number, note: string) => Promise<void>;
+  onOpenTutorPrompt: (prompt: string) => void;
+}
+
+export function TodayDashboard({
+  settings,
+  dueCount,
+  todayMinutes,
+  onChangePace,
+  onNavigate,
+  onLogQuickStrand,
+  onOpenTutorPrompt,
+}: TodayDashboardProps) {
+  const is15m = settings.pace === '15m';
+
+  const blocks = [
+    {
+      title: '1. Recuperación contextual FSRS',
+      minutes: is15m ? '5 min' : '8 min',
+      strand: 'language_focused' as StrandType,
+      badge: `${dueCount} pendientes`,
+      desc: 'Cloze morfológico, aspecto y frases minadas. Tope diario de nuevas para evitar deuda.',
+      actionLabel: 'Abrir cola FSRS',
+      target: 'srs' as AppSection,
+    },
+    {
+      title: settings.phase0Completed
+        ? '2. Processing Instruction (Casos y Aspecto)'
+        : '2. Fase 0 · Cirílico + Laboratorio HVPT',
+      minutes: is15m ? '5 min' : '7 min',
+      strand: 'language_focused' as StrandType,
+      badge: settings.phase0Completed ? 'Fase 1 activa' : 'Tu punto de partida',
+      desc: settings.phase0Completed
+        ? 'Frases OVS/OV que obligan a leer terminaciones, nunca el orden de palabras.'
+        : 'Domina falsos amigos visuales (В, Н, Р, С, У, Х) y entrena el oído con pares mínimos.',
+      actionLabel: settings.phase0Completed ? 'Entrenar PI' : 'Ir a Fase 0',
+      target: (settings.phase0Completed ? 'pi' : 'phase0') as AppSection,
+    },
+    {
+      title: '3. Input graduado con acentos e inspector',
+      minutes: is15m ? '5 min' : '10 min',
+      strand: 'input' as StrandType,
+      badge: 'Meaning-focused',
+      desc: 'Microhistorias A0–A1 con acentos conmutables, glosa española al clic y alertas de falsos amigos.',
+      actionLabel: 'Abrir lector',
+      target: 'reader' as AppSection,
+    },
+    {
+      title: '4. Fluidez y micro-output con Tutor MiniMax',
+      minutes: is15m ? 'Opcional' : '5 min',
+      strand: 'output' as StrandType,
+      badge: 'Output / Fluidez',
+      desc: 'Relectura cronometrada sin acentos + 1–2 frases tuyas corregidas por el Tutor MiniMax.',
+      actionLabel: 'Escribir al Tutor',
+      target: 'reader' as AppSection,
+      isTutorAction: true,
+    },
+  ];
+
+  return (
+    <section aria-labelledby="today-heading" className="card">
+      <div className="row-between">
+        <div>
+          <h1 id="today-heading">Plan de estudio hoy · Nivel inicial (0 → A1)</h1>
+          <p className="muted">
+            Equilibrio inspirado en los Cuatro Pilares de Nation, sin rachas ni puntos artificiales. Hoy registrados: <strong>{todayMinutes} min</strong>.
+          </p>
+        </div>
+
+        <div className="row-wrap" role="group" aria-label="Duración diaria objetivo">
+          <button
+            type="button"
+            className={`btn btn-compact ${is15m ? 'btn-active' : ''}`}
+            onClick={() => void onChangePace('15m')}
+          >
+            Sesión 15 min
+          </button>
+          <button
+            type="button"
+            className={`btn btn-compact ${!is15m ? 'btn-active' : ''}`}
+            onClick={() => void onChangePace('30m')}
+          >
+            Sesión 30 min
+          </button>
+        </div>
+      </div>
+
+      {!settings.phase0Completed && (
+        <div className="notice">
+          <strong>Punto de arranque recomendado (nivel cero):</strong>
+          <span>
+            Antes de leer historias largas, completa el bloque de <strong>Cirílico en contexto</strong> y 1–2 rondas del <strong>Laboratorio HVPT</strong> en Fase 0.
+          </span>
+        </div>
+      )}
+
+      <div className="grid-2">
+        {blocks.map((block) => (
+          <article className="card-subtle" key={block.title}>
+            <div className="row-between">
+              <h2>{block.title}</h2>
+              <span className="badge">{block.minutes}</span>
+            </div>
+            <p className="muted">{block.desc}</p>
+            <div className="row-between">
+              <span className="badge">{block.badge}</span>
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-compact"
+                  onClick={() => void onLogQuickStrand(block.strand, 5, block.title)}
+                >
+                  +5 min
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-compact"
+                  onClick={() => {
+                    if (block.isTutorAction) {
+                      onOpenTutorPrompt('Привет! Меня зовут... (escribe aquí 1 o 2 frases sobre ti para que las corrija)');
+                    } else {
+                      onNavigate(block.target);
+                    }
+                  }}
+                >
+                  {block.actionLabel}
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <section aria-labelledby="voice-preview-heading" className="card-subtle">
+        <div className="row-between">
+          <div>
+            <h2 id="voice-preview-heading">Prueba de voz local · F5-TTS-Russian (3 muestras)</h2>
+            <p className="muted">
+              Generadas en tu RTX 4060 Ti con marca explícita de acento (<code>+</code>) antes de generar el resto del corpus. Escúchalas y dime si te convence la pronunciación.
+            </p>
+          </div>
+          <span className="badge badge-ok">Local GPU</span>
+        </div>
+
+        <div className="stack">
+          {F5_VOICE_SAMPLES.map((sample) => (
+            <div className="card" key={sample.id}>
+              <div className="row-between">
+                <h3>{sample.label}</h3>
+                <span className="badge">{sample.id}</span>
+              </div>
+              <p className="ru-display" lang="ru">{sample.textRu}</p>
+              <p className="muted">
+                <strong>Traducción:</strong> {sample.translationEs} · <strong>Foco:</strong> {sample.focusEs}
+              </p>
+              <p className="muted">
+                <strong>Entrada F5-TTS:</strong> <code lang="ru">{sample.f5StressText}</code>
+              </p>
+              <audio controls preload="none" src={sample.audioUrl}>
+                Tu navegador no soporta audio HTML5.
+              </audio>
+            </div>
+          ))}
+        </div>
+      </section>
+    </section>
+  );
+}

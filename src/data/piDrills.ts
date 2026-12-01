@@ -1,0 +1,161 @@
+import type { PiDrillItem } from '../types';
+
+export const PI_DRILLS: PiDrillItem[] = [
+  {
+    id: 'pi-ovs-1',
+    kind: 'referential',
+    category: 'Acusativo OVS',
+    nonPositional: true,
+    sentenceRu: 'Ма́му лю́бит сын.',
+    audioUrl: '/audio/corpus/pi-ovs-1.mp3',
+    questionEs: 'Sin guiarte por el orden de las palabras, ¿quién siente el cariño?',
+    optionsEs: ['El hijo (сын)', 'La mamá (ма́му)'],
+    correctIndex: 0,
+    whyEs:
+      'Ма́му termina en -у (Acusativo femenino = quien recibe la acción). Сын está en Nominativo (= sujeto que realiza la acción), aunque vaya al final.',
+  },
+  {
+    id: 'pi-ovs-2',
+    kind: 'referential',
+    category: 'Acusativo OVS',
+    nonPositional: true,
+    sentenceRu: 'Э́ту интере́сную кни́гу вчера́ купи́л мой брат в Москве́.',
+    audioUrl: '/audio/samples/sample-03-ovs.mp3',
+    questionEs: '¿Qué compró y quién pagó el libro?',
+    optionsEs: [
+      'Mi hermano compró este libro interesante',
+      'El libro compró a mi hermano',
+      'Alguien compró a mi hermano en Moscú',
+    ],
+    correctIndex: 0,
+    whyEs:
+      'Э́ту интере́сную кни́гу lleva marca de Acusativo femenino (-у / -ую), mientras мой брат está en Nominativo. En ruso hablado, el tópico va delante y el sujeto nuevo al final.',
+  },
+  {
+    id: 'pi-ovs-3',
+    kind: 'referential',
+    category: 'Acusativo OVS',
+    nonPositional: true,
+    sentenceRu: 'Бра́та ждёт сестра́.',
+    audioUrl: '/audio/corpus/pi-ovs-3.mp3',
+    questionEs: '¿Quién está esperando en la parada?',
+    optionsEs: ['La hermana (сестра́)', 'El hermano (бра́та)'],
+    correctIndex: 0,
+    whyEs:
+      'Брат es masculino animado: бра́та lleva -а (Acusativo animado = Genitivo), así que es la persona esperada. Сестра́ (-а nominativo) es el sujeto.',
+  },
+  {
+    id: 'pi-prep-1',
+    kind: 'referential',
+    category: 'Caso Preposicional',
+    nonPositional: true,
+    sentenceRu: 'Кни́га лежи́т на столе́, а кот спит под столо́м.',
+    audioUrl: '/audio/corpus/pi-prep-1.mp3',
+    questionEs: '¿Dónde está exactamente el gato?',
+    optionsEs: ['Encima de la mesa', 'Debajo de la mesa'],
+    correctIndex: 1,
+    whyEs:
+      'на столе́ (Preposicional) sitúa el libro sobre la superficie; под столо́м (Instrumental tras под) sitúa al gato debajo.',
+  },
+  {
+    id: 'pi-gen-1',
+    kind: 'referential',
+    category: 'Genitivo / DOM',
+    nonPositional: true,
+    sentenceRu: 'В го́роде есть метро́, но в па́рке нет кафе́.',
+    audioUrl: '/audio/corpus/pi-gen-1.mp3',
+    questionEs: '¿Qué es cierto según la frase?',
+    optionsEs: [
+      'Hay cafetería en el parque, pero no hay metro',
+      'Hay metro en la ciudad, pero no hay cafetería en el parque',
+    ],
+    correctIndex: 1,
+    whyEs:
+      'есть marca existencia y нет (+ Genitivo) marca ausencia. Кафе́ es invariable (préstamo terminado en vocal), así que нет decide el sentido.',
+  },
+  {
+    id: 'pi-dom-2',
+    kind: 'referential',
+    category: 'Genitivo / DOM',
+    nonPositional: true,
+    sentenceRu: 'Студе́нты слу́шают но́вого профе́ссора.',
+    audioUrl: '/audio/corpus/pi-dom-2.mp3',
+    questionEs: 'El adjetivo но́вого acaba en -ого: ¿qué indica sobre профессор?',
+    optionsEs: [
+      'Que es objeto directo animado (al nuevo profesor)',
+      'Que el profesor es quien escucha',
+    ],
+    correctIndex: 0,
+    whyEs:
+      'En masculino animado, tanto el adjetivo (-ого/-его) como el sustantivo (-а/-я) adoptan forma de Genitivo al funcionar como Acusativo.',
+  },
+  {
+    id: 'pi-asp-1',
+    kind: 'referential',
+    category: 'Aspecto Pasado',
+    nonPositional: true,
+    sentenceRu: 'Вчера́ ве́чером А́нна чита́ла но́вую кни́гу.',
+    audioUrl: '/audio/corpus/pi-asp-1.mp3',
+    questionEs: 'Con la forma чита́ла (imperfectivo), ¿sabemos que terminó el libro?',
+    optionsEs: [
+      'Sí, seguro que lo acabó',
+      'No necesariamente: enfoca el proceso de leer ayer por la tarde',
+    ],
+    correctIndex: 1,
+    whyEs:
+      'Igual que "leía" en español, el imperfectivo чита́ла describe actividad en curso sin garantizar resultado. Para libro terminado se usaría прочита́ла.',
+  },
+  {
+    id: 'pi-asp-2',
+    kind: 'referential',
+    category: 'Aspecto Pasado',
+    nonPositional: true,
+    sentenceRu: 'Не открыва́й окно́, пожа́луйста!',
+    audioUrl: '/audio/corpus/pi-asp-2.mp3',
+    questionEs: '¿Qué matiz tiene el imperativo negativo imperfectivo Не открыва́й?',
+    optionsEs: [
+      'Prohibición o petición directa de no abrir la ventana',
+      'Advertencia de que te vas a caer por accidente',
+    ],
+    correctIndex: 0,
+    whyEs:
+      'En ruso, toda prohibición intencional (puntual o general) usa IMPERFECTIVO. El perfectivo negativo (Не забу́дь!) solo advierte de accidentes o descuidos.',
+  },
+  {
+    id: 'pi-dat-1',
+    kind: 'referential',
+    category: 'Dativo Experimentante',
+    nonPositional: true,
+    sentenceRu: 'Бра́ту ну́жно вре́мя, но ему́ нра́вится эта рабо́та.',
+    audioUrl: '/audio/corpus/pi-dat-1.mp3',
+    questionEs: '¿A quién le gusta el trabajo y necesita tiempo?',
+    optionsEs: ['Al hermano', 'Al hablante ("yo")'],
+    correctIndex: 0,
+    whyEs:
+      'Бра́ту y ему́ están en Dativo: el experimentante de ну́жно ("necesita") y нра́вится ("le gusta") va en Dativo, igual que "le hace falta / le gusta" en español.',
+  },
+  {
+    id: 'pi-aff-1',
+    kind: 'affective',
+    category: 'Aspecto Pasado',
+    nonPositional: false,
+    sentenceRu: 'У́тром я пью ко́фе с молоко́м и чита́ю но́вую кни́гу.',
+    audioUrl: '/audio/samples/sample-01-akanye.mp3',
+    questionEs: 'Actividad afectiva: ¿encaja esta frase con tu rutina de mañana?',
+    optionsEs: ['Sí, es verdad para mí', 'No, mi mañana es distinta'],
+    whyEs:
+      'El presente ruso usa el verbo imperfectivo (пью, чита́ю) para hábitos cotidianos + Instrumental con с (с молоко́м).',
+  },
+  {
+    id: 'pi-aff-2',
+    kind: 'affective',
+    category: 'Dativo Experimentante',
+    nonPositional: false,
+    sentenceRu: 'Мне интере́сно изуча́ть ру́сский язы́к, хотя́ мне тру́дно понима́ть бы́струю речь.',
+    audioUrl: '/audio/corpus/pi-aff-2.mp3',
+    questionEs: '¿Es verdadera para ti esta afirmación hoy?',
+    optionsEs: ['Sí, totalmente cierta ahora mismo', 'No del todo'],
+    whyEs:
+      'Estructura de oro A1: Мне интере́сно / тру́дно + infinitivo imperfectivo (изуча́ть, понима́ть) para expresar opiniones sin conjugar verbos complejos.',
+  },
+];
