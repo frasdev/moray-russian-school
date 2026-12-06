@@ -146,6 +146,7 @@ export async function handleTutorRequest(
   try {
     const response = await fetchImpl(`${baseUrl}/v1/messages`, {
       method: 'POST',
+      signal: AbortSignal.timeout(25_000),
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
@@ -160,8 +161,7 @@ export async function handleTutorRequest(
     });
 
     let json: {
-      content?: Array<{ type?: string; text?: string }>;
-      error?: { message?: string };
+      content?: unknown;
       model?: string;
     };
     try {
@@ -184,14 +184,31 @@ export async function handleTutorRequest(
         body: {
           ok: false,
           code: 'upstream_error',
-          message: json.error?.message || `Error ${response.status} al consultar MiniMax.`,
+          message: `Error ${response.status} al consultar MiniMax.`,
         },
       };
     }
 
-    const replyText = (json.content ?? [])
-      .filter((block) => block.type === 'text' && typeof block.text === 'string')
-      .map((block) => block.text!.trim())
+    if (!json || !Array.isArray(json.content)) {
+      return {
+        status: 502,
+        body: {
+          ok: false,
+          code: 'upstream_invalid_json',
+          message: 'MiniMax devolvió una estructura de respuesta no válida.',
+        },
+      };
+    }
+
+    const replyText = json.content
+      .filter(
+        (block): block is { type: 'text'; text: string } =>
+          Boolean(block) &&
+          typeof block === 'object' &&
+          (block as { type?: unknown }).type === 'text' &&
+          typeof (block as { text?: unknown }).text === 'string',
+      )
+      .map((block) => block.text.trim())
       .filter(Boolean)
       .join('\n\n');
 

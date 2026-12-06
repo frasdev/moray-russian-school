@@ -1,6 +1,8 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import * as fc from 'fast-check';
+import { afterAll, describe, expect, it } from 'vitest';
 import { Rating, State } from 'ts-fsrs';
 import {
   CONVERSATION_COMBINATOR,
@@ -9,12 +11,15 @@ import {
 } from '../src/data/conversations';
 import {
   getPronunciationHealth,
+  handlePronunciationRequest,
   resolveSafeTargetAudioPath,
+  shutdownPronunciationWorker,
   validatePronunciationPayload,
 } from '../server/pronunciationProxy';
 import {
   computeCoverage,
   formatWordForMode,
+  normalizeLemma,
   stripStress,
   toF5TtsStress,
   toLocalDateKey,
@@ -31,6 +36,7 @@ import {
 import { parseAndValidateBackup } from '../src/lib/db';
 import { computeRealMetrics } from '../src/lib/metrics';
 import {
+  buildTutorSystemPrompt,
   getTutorHealth,
   handleTutorRequest,
   validateTutorPayload,
@@ -44,7 +50,7 @@ import { HVPT_TRIALS } from '../src/data/hvpt';
 import { PI_DRILLS } from '../src/data/piDrills';
 import { SRS_SEED_CARDS } from '../src/data/srsSeeds';
 import { STORIES } from '../src/data/stories';
-import type { SrsCardSeed, StoryToken } from '../src/types';
+import type { LemmaStatus, SrsCardRecord, SrsCardSeed, StoryToken, StrandType } from '../src/types';
 
 describe('text utilities & F5-TTS stress conversion', () => {
   it('strips combining acute stress while preserving ё', () => {
@@ -584,5 +590,537 @@ describe('Cyrillic local audio coverage', () => {
     for (const item of [...HVPT_TRIALS, ...PI_DRILLS, ...SRS_SEED_CARDS]) {
       expect(item.audioUrl).toMatch(/^\/audio\/(corpus|samples)\/[a-z0-9-]+\.mp3$/);
     }
+  });
+});
+
+describe('Adversarial property-based & boundary regression tests (fast-check)', () => {
+  const tempDirsToCleanup: string[] = [];
+
+  afterAll(async () => {
+    shutdownPronunciationWorker();
+    await new Promise((r) => setTimeout(r, 60));
+    for (const dir of tempDirsToCleanup) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const makeCardArb = (nowMs: number) =>
+    fc.record({
+      id: fc.stringMatching(/^c-[a-z0-9]{1,8}$/),
+      category: fc.constantFrom('Acusativo', 'Genitivo', 'Aspecto', 'Preposicional'),
+      isNew: fc.boolean(),
+      offsetDays: fc.integer({ min: -5, max: 5 }),
+      createdOffsetMs: fc.integer({ min: 0, max: 10000 }),
+    }).map(
+      ({ id, category, isNew, offsetDays, createdOffsetMs }): SrsCardRecord => ({
+        id,
+        template: 'cloze',
+        category,
+        lemma: `lemma_${id}`,
+        promptEs: 'Completa',
+        sentenceRu: 'Я чита́ю кни́гу.',
+        answerRu: 'кни́гу',
+        translationEs: 'Leo un libro.',
+        explanationEs: 'Acusativo.',
+        stability: isNew ? 0 : 5,
+        stabilityFast: isNew ? 0 : 5,
+        difficulty: isNew ? 0 : 5,
+        state: isNew ? State.New : State.Review,
+        scheduleStatus: isNew ? 'new' : 'review',
+        dueAt: new Date(nowMs + offsetDays * 86_400_000).toISOString(),
+        lastReviewAt: isNew ? null : new Date(nowMs - 86_400_000).toISOString(),
+        reps: isNew ? 0 : 2,
+        lapses: 0,
+        scheduledDays: isNew ? 0 : 3,
+        learningStep: 0,
+        createdAt: new Date(nowMs + createdOffsetMs).toISOString(),
+      }),
+    );
+
+  it('1. resolveSafeTargetAudioPath strictly confines valid paths inside publicAudioRoot', () => {
+    const publicAudioRoot = path.resolve('public', 'audio');
+    const safeSegment = fc.stringMatching(/^[a-z0-9_-]{1,12}$/);
+    const validLikeUrl = safeSegment.map((seg) => `/audio/corpus/${seg}.mp3`);
+    const adversarialInputs = fc.constantFrom(
+      '',
+      '   ',
+      '/audio/../../etc/passwd.mp3',
+      '/audio/%2e%2e/secret.mp3',
+      '/audio/foo\\bar.mp3',
+      '/audio/a\0b.mp3',
+      'C:\\Windows\\a.mp3',
+      '/AUDIO/corpus/a.mp3',
+      '/audiox/corpus/a.mp3',
+      '/audio/corpus/a.mp3?x=1#y',
+      '/audio/corpus/a.exe',
+      null,
+      123,
+      {},
+    );
+
+    fc.assert(
+      fc.property(fc.oneof(fc.string(), validLikeUrl, adversarialInputs), (raw) => {
+        const res = resolveSafeTargetAudioPath(raw as string | undefined, publicAudioRoot);
+        if (res === null) return true;
+        const rel = path.relative(publicAudioRoot, res);
+        expect(rel.length).toBeGreaterThan(0);
+        expect(path.isAbsolute(rel)).toBe(false);
+        expect(rel.startsWith('..')).toBe(false);
+        return true;
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it('2. selectDailyQueue preserves due-review invariants and enforces sanitized daily caps', () => {
+    const now = new Date('2026-12-06T12:00:00Z');
+    const nowMs = now.getTime();
+    const limitArb = fc.oneof(fc.integer({ min: -5, max: 50 }), fc.constant(Number.NaN));
+
+    fc.assert(
+      fc.property(fc.array(makeCardArb(nowMs), { maxLength: 30 }), limitArb, limitArb, (cards, limit, intro) => {
+        const { dueReviews, newAllowed, queue } = selectDailyQueue(cards, now, limit, intro);
+
+        const expectedDue = cards.filter((c) => c.state !== State.New && Date.parse(c.dueAt) <= nowMs);
+        expect(dueReviews).toHaveLength(expectedDue.length);
+        for (const c of dueReviews) {
+          expect(c.state).not.toBe(State.New);
+          expect(Date.parse(c.dueAt)).toBeLessThanOrEqual(nowMs);
+        }
+
+        // Within each category, dueAt stays non-decreasing after interleaving
+        const lastDueByCat = new Map<string, number>();
+        for (const c of dueReviews) {
+          const t = Date.parse(c.dueAt);
+          const prev = lastDueByCat.get(c.category);
+          if (prev !== undefined) expect(t).toBeGreaterThanOrEqual(prev);
+          lastDueByCat.set(c.category, t);
+        }
+
+        const newCount = cards.filter((c) => c.state === State.New).length;
+        const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0;
+        const safeIntro = Number.isFinite(intro) ? Math.max(0, Math.floor(intro)) : 0;
+        const expectedNewCount = Math.max(0, Math.min(newCount, Math.max(0, safeLimit - safeIntro)));
+
+        expect(newAllowed).toHaveLength(expectedNewCount);
+        for (const c of newAllowed) expect(c.state).toBe(State.New);
+        expect(queue).toEqual([...dueReviews, ...newAllowed]);
+      }),
+      { numRuns: 120 },
+    );
+  });
+
+  it('3. getQueueHealth maintains threshold coherence and monotonicity across 15m/30m', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 100 }),
+        fc.constantFrom<'15m' | '30m'>('15m', '30m'),
+        (dueCount, pace) => {
+          const cur = getQueueHealth(dueCount, pace);
+          const next = getQueueHealth(dueCount + 1, pace);
+          const minThreshold = pace === '15m' ? 8 : 14;
+          const cardThreshold = pace === '15m' ? 20 : 35;
+
+          expect(cur.overBudget).toBe(cur.estimatedMinutes >= minThreshold);
+          expect(cur.shouldPauseNewCards).toBe(dueCount >= cardThreshold);
+          expect(Boolean(cur.messageEs)).toBe(cur.overBudget);
+          expect(next.estimatedMinutes).toBeGreaterThanOrEqual(cur.estimatedMinutes);
+          if (cur.overBudget) expect(next.overBudget).toBe(true);
+          if (cur.shouldPauseNewCards) expect(next.shouldPauseNewCards).toBe(true);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('4. getScheduler is total across invalid/extreme inputs and maintains cache identity', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.oneof(
+          fc.double({ min: -10, max: 10, noNaN: false }),
+          fc.constantFrom(null, undefined, 'high', Infinity, -Infinity),
+        ),
+        async (input) => {
+          const p1 = getScheduler(input as number);
+          const scheduler = await p1;
+          expect(typeof scheduler.newCard).toBe('function');
+
+          const safe = typeof input === 'number' && Number.isFinite(input) ? input : 0.9;
+          const expectedKey = Number(safe.toFixed(2));
+          expect(getScheduler(input as number)).toBe(getScheduler(expectedKey));
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('5. interleaveByCategory returns a non-mutating permutation and preserves length <= 2', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({ id: fc.integer(), category: fc.constantFrom('A', 'B', 'C', 'D') }),
+          { maxLength: 30 },
+        ),
+        (items) => {
+          const snapshot = items.map((x) => ({ ...x }));
+          const out = interleaveByCategory(items);
+
+          expect(items).toEqual(snapshot);
+          expect(out).toHaveLength(items.length);
+          expect(out.map((x) => x.id).sort((a, b) => a - b)).toEqual(
+            items.map((x) => x.id).sort((a, b) => a - b),
+          );
+          if (items.length <= 2) {
+            expect(out).toEqual(items);
+          }
+        },
+      ),
+      { numRuns: 120 },
+    );
+  });
+
+  it('6. parseAndValidateBackup preserves legacy minimal backups, rejects C1/M9/M11 abuses, and round-trips valid backups', async () => {
+    const baseValid = () => ({
+      version: 1 as const,
+      exportedAt: '2026-12-06T00:00:00Z',
+      settings: { pace: '15m' as const },
+      lemmaStates: [] as unknown[],
+      srsCards: [] as unknown[],
+      revlogs: [] as unknown[],
+      piResults: [] as unknown[],
+      hvptResults: [] as unknown[],
+      strandLogs: [] as unknown[],
+      fluencyResults: [] as unknown[],
+    });
+
+    // Legacy minimal backup still succeeds
+    expect(parseAndValidateBackup(JSON.stringify(baseValid())).version).toBe(1);
+
+    // Explicit C1/M9/M11 rejections
+    const badPayloads: unknown[] = [
+      [],
+      { ...baseValid(), settings: { pace: '15m', desiredRetention: null } },
+      { ...baseValid(), settings: { pace: '15m', desiredRetention: 'high' } },
+      { ...baseValid(), settings: { pace: '15m', desiredRetention: 0.5 } },
+      { ...baseValid(), settings: { pace: '15m', dailyNewLimit: 100000 } },
+      { ...baseValid(), settings: { pace: '15m', dailyNewLimit: null } },
+      { ...baseValid(), settings: { pace: '15m', dailyNewLimit: 3.5 } },
+      { ...baseValid(), settings: { pace: '15m', stressMode: 'broken' } },
+      { ...baseValid(), settings: { pace: '15m', phase0Completed: 'yes' } },
+      {
+        ...baseValid(),
+        srsCards: [
+          {
+            id: 'bad-1',
+            dueAt: '2026-12-06T00:00:00Z',
+            createdAt: '2026-12-06T00:00:00Z',
+            category: 'Acusativo',
+            lemma: 'кни́га',
+            stability: 'not-a-num',
+            stabilityFast: 1,
+            difficulty: 5,
+            state: 0,
+            scheduleStatus: 'new',
+            reps: 0,
+            lapses: 0,
+            scheduledDays: 0,
+            learningStep: 0,
+          },
+        ],
+      },
+      {
+        ...baseValid(),
+        srsCards: [
+          {
+            id: 'bad-2',
+            dueAt: '2026-12-06T00:00:00Z',
+            createdAt: '2026-12-06T00:00:00Z',
+            category: 'Acusativo',
+            lemma: 'кни́га',
+            stability: 1,
+            difficulty: 5,
+            state: 0,
+            scheduleStatus: 'new',
+            reps: 0,
+            lapses: 0,
+            scheduledDays: 0,
+            learningStep: 0,
+          },
+        ],
+      },
+      {
+        ...baseValid(),
+        strandLogs: [{ strand: 'language-focused', minutes: 10, loggedAt: '2026-12-06T00:00:00Z' }],
+      },
+      {
+        ...baseValid(),
+        piResults: [{ drillId: 'p1', category: 'Acusativo', nonPositional: 'true', correct: true, answeredAt: '2026-12-06T00:00:00Z' }],
+      },
+      {
+        ...baseValid(),
+        lemmaStates: [{ lemma: 'дом', status: 'mastered', updatedAt: '2026-12-06T00:00:00Z' }],
+      },
+      {
+        ...baseValid(),
+        revlogs: [{ cardId: 'c1', rating: 5, stateBefore: 0, scheduledDays: 1, reviewedAt: '2026-12-06T00:00:00Z' }],
+      },
+      {
+        ...baseValid(),
+        hvptResults: [{ trialId: 'h1', contrastId: 'y_vs_i', correct: 1, answeredAt: '2026-12-06T00:00:00Z' }],
+      },
+      {
+        ...baseValid(),
+        fluencyResults: [{ storyId: 's1', wpm: 70, comprehensionPct: 120, counted: true, recordedAt: '2026-12-06T00:00:00Z' }],
+      },
+    ];
+    for (const bad of badPayloads) {
+      expect(() => parseAndValidateBackup(JSON.stringify(bad))).toThrow();
+    }
+
+    // Property-based soundness over generated valid backups
+    const now = new Date('2026-12-06T12:00:00Z');
+    const validStrands = new Set<StrandType>(['input', 'output', 'language_focused', 'fluency']);
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom<'15m' | '30m'>('15m', '30m'),
+        fc.double({ min: 0.75, max: 0.97, noNaN: true }).map((n) => Number(n.toFixed(2))),
+        fc.integer({ min: 1, max: 12 }),
+        fc.array(makeCardArb(now.getTime()), { minLength: 1, maxLength: 5 }),
+        fc.array(
+          fc.record({
+            strand: fc.constantFrom<StrandType>('input', 'output', 'language_focused', 'fluency'),
+            minutes: fc.integer({ min: 0, max: 120 }),
+            loggedAt: fc.constant('2026-12-06T10:00:00Z'),
+          }),
+          { maxLength: 6 },
+        ),
+        async (pace, desiredRetention, dailyNewLimit, srsCards, strandLogs) => {
+          const payload = {
+            ...baseValid(),
+            settings: {
+              id: 'default',
+              pace,
+              stressMode: 'always',
+              dailyNewLimit,
+              desiredRetention,
+              phase0Completed: false,
+            },
+            srsCards,
+            strandLogs,
+          };
+          const parsed = parseAndValidateBackup(JSON.stringify(payload));
+          for (const log of parsed.strandLogs) {
+            expect(validStrands.has(log.strand)).toBe(true);
+          }
+          const scheduler = await getScheduler(parsed.settings.desiredRetention);
+          const { queue } = selectDailyQueue(parsed.srsCards, now, parsed.settings.dailyNewLimit, 0);
+          if (queue.length > 0) {
+            expect(previewCardRatings(scheduler, queue[0], now)).toHaveLength(4);
+          }
+        },
+      ),
+      { numRuns: 60 },
+    );
+  });
+
+  it('7. text utilities preserve ё distinct from е and computeCoverage accounts for every unique lemma', () => {
+    expect(normalizeLemma('всё')).not.toBe(normalizeLemma('все'));
+
+    const cyrillicWithStressArb = fc.array(
+      fc.constantFrom('а', 'о', 'у', 'е', 'ё', 'и', 'к', 'м', 'т', '\u0301', ' '),
+      { maxLength: 30 },
+    ).map((chars) => chars.join(''));
+
+    fc.assert(
+      fc.property(fc.oneof(fc.string(), cyrillicWithStressArb), (s) => {
+        const stripped = stripStress(s);
+        expect(stripStress(stripped)).toBe(stripped);
+        expect(stripped.includes('\u0301')).toBe(false);
+        expect(toF5TtsStress(s).includes('\u0301')).toBe(false);
+      }),
+      { numRuns: 150 },
+    );
+
+    const lemmaArb = fc.constantFrom('брат', 'кни́га', 'чита́ть', 'до́м', 'ко́фе', 'окно́');
+    fc.assert(
+      fc.property(
+        fc.array(
+          lemmaArb.map((lemma): StoryToken => ({
+            surface: lemma,
+            lemma,
+            pos: 'noun',
+            morphLabelEs: 'Nom',
+            glossEs: 'x',
+            ipa: '[x]',
+          })),
+          { maxLength: 20 },
+        ),
+        fc.dictionary(
+          fc.constantFrom('брат', 'книга', 'читать', 'дом', 'кофе', 'окно'),
+          fc.constantFrom<LemmaStatus>('unknown', 'learning', 'known'),
+        ),
+        (tokens, lemmaStates) => {
+          const cov = computeCoverage(tokens, lemmaStates);
+          expect(cov.knownCount + cov.learningCount + cov.unknownCount).toBe(cov.totalUniqueLemmas);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('8. proxy boundaries enforce caps, sanitize errors, pass AbortSignal, and recover from stale worker crashes (C2)', async () => {
+    // M8 & L13/L17: pronunciation payload validation
+    const tooLong = validatePronunciationPayload({
+      audioBase64: Buffer.from('abc').toString('base64'),
+      targetTextRu: 'а'.repeat(501),
+    });
+    expect(tooLong.ok).toBe(false);
+    if (!tooLong.ok) {
+      expect(tooLong.status).toBe(400);
+      expect(tooLong.code).toBe('target_text_too_long');
+    }
+
+    const emptyB64 = validatePronunciationPayload({
+      audioBase64: '!!!',
+      targetTextRu: 'Приве́т',
+    });
+    expect(emptyB64.ok).toBe(false);
+    if (!emptyB64.ok) expect(emptyB64.code).toBe('empty_audio');
+
+    for (const [mime, ext] of [
+      ['audio/ogg', '.ogg'],
+      ['audio/wav', '.wav'],
+      ['audio/mp4', '.m4a'],
+      ['audio/mpeg', '.mp3'],
+      ['audio/webm', '.webm'],
+    ] as const) {
+      const ok = validatePronunciationPayload({
+        audioBase64: Buffer.from('abc').toString('base64'),
+        mimeType: mime,
+        targetTextRu: 'Приве́т',
+      });
+      expect(ok.ok).toBe(true);
+      if (ok.ok) expect(ok.data.ext).toBe(ext);
+    }
+
+    const badRootHealth = getPronunciationHealth({
+      repoRoot: path.join(os.tmpdir(), 'nonexistent-moray-root'),
+      ffmpegAvailable: true,
+    });
+    expect(badRootHealth.ready).toBe(false);
+    expect(badRootHealth.pythonAvailable).toBe(false);
+
+    // M7/L14: tutorProxy AbortSignal, malformed content, non-leaking upstream error, input_too_long, system prompt rules
+    expect(validateTutorPayload({ userInput: 'а'.repeat(1001) })).toMatchObject({
+      ok: false,
+      status: 400,
+      code: 'input_too_long',
+    });
+    const sysPrompt = buildTutorSystemPrompt();
+    expect(sysPrompt).toContain('ж, ш, ц');
+    expect(sysPrompt).toContain('NO distinguen género');
+    expect(sysPrompt).toContain('aspecto imperfectivo');
+
+    let capturedSignal: AbortSignal | undefined;
+    const stringContentFetch: typeof fetch = async (_url, init) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Response(JSON.stringify({ content: 'hola' }), { status: 200 });
+    };
+    const badShapeRes = await handleTutorRequest(
+      { userInput: 'Приве́т' },
+      { MINIMAX_API_KEY: 'test-key' },
+      stringContentFetch,
+    );
+    expect(capturedSignal).toBeInstanceOf(AbortSignal);
+    expect(badShapeRes.status).toBe(502);
+    expect(badShapeRes.body.code).toBe('upstream_invalid_json');
+
+    const nullBlockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ content: [null] }), { status: 200 });
+    const nullBlockRes = await handleTutorRequest(
+      { userInput: 'Приве́т' },
+      { MINIMAX_API_KEY: 'test-key' },
+      nullBlockFetch,
+    );
+    expect(nullBlockRes.status).toBe(502);
+    expect(nullBlockRes.body.code).toBe('empty_upstream_reply');
+
+    const errorLeakFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ error: { message: 'sk-secret-leak-token' } }), { status: 401 });
+    const errRes = await handleTutorRequest(
+      { userInput: 'Приве́т' },
+      { MINIMAX_API_KEY: 'test-key' },
+      errorLeakFetch,
+    );
+    expect(errRes.status).toBe(401);
+    expect(String(errRes.body.message)).not.toContain('sk-secret-leak-token');
+
+    // C2: fast stale-worker crash recovery without clobbering queued request #2
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'moray-c2-'));
+    tempDirsToCleanup.push(tmpRoot);
+    const pyBinDir =
+      process.platform === 'win32'
+        ? path.join(tmpRoot, 'scripts', 'tts', '.venv', 'Scripts')
+        : path.join(tmpRoot, 'scripts', 'tts', '.venv', 'bin');
+    fs.mkdirSync(pyBinDir, { recursive: true });
+    const fakePyExe = path.join(pyBinDir, process.platform === 'win32' ? 'python.exe' : 'python');
+    try {
+      fs.linkSync(process.execPath, fakePyExe);
+    } catch {
+      fs.copyFileSync(process.execPath, fakePyExe);
+    }
+
+    const fakeScriptPath = path.join(tmpRoot, 'scripts', 'tts', 'eval_pronunciation.py');
+    const countFile = path.join(tmpRoot, 'count.txt');
+    fs.writeFileSync(
+      fakeScriptPath,
+      `
+const fs = require('node:fs');
+const readline = require('node:readline');
+const countFile = ${JSON.stringify(countFile)};
+const n = fs.existsSync(countFile) ? Number(fs.readFileSync(countFile, 'utf8')) + 1 : 1;
+fs.writeFileSync(countFile, String(n));
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', () => {
+  if (n === 1) {
+    setTimeout(() => process.exit(1), 25);
+  } else {
+    setTimeout(() => {
+      process.stdout.write(JSON.stringify({
+        ok: true,
+        scorePct: 95,
+        asrScorePct: 95,
+        heardRu: 'привет',
+        targetRu: 'Привет',
+        wordFeedback: [],
+        verdictEs: 'Bien',
+        tipEs: 'OK',
+        userVoicedSec: 0.8
+      }) + '\\n');
+    }, 15);
+  }
+});
+`,
+      'utf8',
+    );
+
+    const payload = {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      mimeType: 'audio/webm',
+      targetTextRu: 'Приве́т',
+    };
+    const [res1, res2] = await Promise.all([
+      handlePronunciationRequest(payload, tmpRoot),
+      handlePronunciationRequest(payload, tmpRoot),
+    ]);
+    expect(res1.status).toBe(502);
+    expect(res2.status).toBe(200);
+    expect(res2.body.ok).toBe(true);
+
+    const burst = await Promise.all(
+      Array.from({ length: 9 }, () => handlePronunciationRequest(payload, tmpRoot)),
+    );
+    expect(burst.some((r) => r.status === 429 && r.body.code === 'pronunciation_busy')).toBe(true);
+    expect(burst.filter((r) => r.status === 200)).toHaveLength(8);
   });
 });

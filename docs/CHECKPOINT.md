@@ -2,8 +2,8 @@
 
 - **Repositorio / Workspace:** `moray` (`C:\Users\Abraham\orca\workspaces\learn-russian\moray`)
 - **Rama:** `Abysalex/feature-escuela-russo-cientifica`
-- **Commit base anterior:** `f14db01` *(esta fase añade documentación pública clone-ready, endurecimiento **Solo Issues / seguridad**, `scripts/tts/requirements.txt`, actualización de `.gitignore` y regla de Orquestador único)*
-- **Fuente de verdad:** [`docs/research/03-gemini-analysis-and-blueprint.md`](docs/research/03-gemini-analysis-and-blueprint.md) *(aviso expreso: `01` y `02` contienen errores corregidos en `03` y no deben usarse como fuente normativa)*
+- **Commit base anterior:** `411950d` *(esta fase consolida Pilot Wave 1 & Wave 2 de `adversarial-verification`: auditoría cruzada ciega, triage del Juez, correcciones endurecidas en `db.ts`, `fsrs.ts`, `pronunciationProxy.ts` y `tutorProxy.ts`, y pruebas basadas en propiedades con `fast-check`)*
+- **Fuente de verdad:** [`docs/research/03-gemini-analysis-and-blueprint.md`](docs/research/03-gemini-analysis-and-blueprint.md) *(aviso expreso: `01` y `02` contienen errores corregidos en `03` y no deben usarse como fuente normativa; nota normativa: Whisper local en GPU vía `/api/pronunciation` es una adición intencional post-MVP superpuesta de forma segura sobre la reproducción de referencia lado a lado)*
 
 ---
 
@@ -28,7 +28,14 @@
 ---
 
 ## 3. Artefactos implementados y arquitectura
-- **Documentación clone-ready, colaboración y seguridad (nuevo):**
+- **Pilot Wave 1 & Wave 2 (`adversarial-verification`):**
+  - Revisión adversarial ciega (`pi` / `minimax/MiniMax-M4`, `--effort xhigh`, sesión limpia) + triage del Juez filtrando falsos positivos (`L15`, `L16`, `M10`, `H3`).
+  - `src/lib/db.ts` (`parseAndValidateBackup`) — validación estricta de `settings`, `srsCards` y las 6 tablas restantes antes de `db.transaction`, preservando compatibilidad con respaldos legados mínimos.
+  - `server/pronunciationProxy.ts` — guarda de proceso obsoleto en `resetWorker(..., expectedProc)` / listeners de `ensureWorker`, `SIGKILL` por `signalCode === null`, límite de 500 caracteres en `targetTextRu` (`400`) y tope `MAX_PENDING_QUEUE = 8` (`429 pronunciation_busy`).
+  - `server/tutorProxy.ts` — `AbortSignal.timeout(25_000)` en `fetchImpl`, validación `Array.isArray(json.content)` y respuestas `502`/error acotadas sin filtrar cuerpos crudos de upstream.
+  - `src/lib/fsrs.ts` — coerción segura de `desiredRetention` en `getScheduler` con limpieza de caché en `.catch()` y saneamiento de `dailyNewLimit`/`newIntroducedToday` en `selectDailyQueue`.
+  - `tests/domain.test.ts` + `package.json` (`fast-check`) — 8 regresiones/propiedades PBT cubriendo confinamiento de rutas, invariantes FSRS/cola/intercalado, respaldo JSON, `text.ts` y recuperación C2/M7/M8/L14 en proxies.
+- **Documentación clone-ready, colaboración y seguridad:**
   - `README.md` — Guía en español del repositorio (`~7.95 MiB` versionados frente a `~7.3 GiB` locales ignorados), inicio rápido offline (`npm install && npm run dev`), enlaces verificados a `openai/whisper-small`, `Misha24-10/F5-TTS_RUSSIAN`, PyTorch, FFmpeg y MiniMax, tabla de licencias de voces y enlace a políticas de colaboración/seguridad.
   - `CONTRIBUTING.md` y `SECURITY.md` — Política estricta **Solo Issues** (sin PRs externos) y canal privado vía **GitHub Security Advisories / Private vulnerability reporting**.
   - `.github/ISSUE_TEMPLATE/config.yml`, `bug_report.yml`, `suggestion.yml` — Formularios estructurados en español (`blank_issues_enabled: false`).
@@ -43,7 +50,7 @@
 ---
 
 ## 4. Instantánea de verificación (tras las últimas ediciones)
-- **Tests automatizados (`npm test`):** `tests/domain.test.ts` → **20/20 en verde** (`0` omitidos).
+- **Tests automatizados (`npm test`):** `tests/domain.test.ts` → **28/28 en verde** (`0` omitidos; incluye 20 tests base + 8 propiedades/regresiones `fast-check`).
 - **Typecheck y build (`npm run build`):** `tsc -b && vite build` → **salida `0`** (`84` módulos transformados).
 - **Higiene `.gitignore` (`git check-ignore`):** `.env`, `.env.local`, `scripts/tts/.venv`, `scripts/tts/models`, `node_modules` y `dist` verificados como ignorados; `git check-ignore .env.example` devuelve salida `1` (no ignorado).
 - **Validación YAML (`PyYAML`):** `.github/ISSUE_TEMPLATE/config.yml`, `bug_report.yml`, `suggestion.yml` y `.github/workflows/close-external-prs.yml` validados sin tabulaciones y con esquema correcto.

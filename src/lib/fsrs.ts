@@ -6,12 +6,19 @@ export type MorayScheduler = Awaited<ReturnType<typeof DefaultScheduler>>;
 const schedulerCache = new Map<number, Promise<MorayScheduler>>();
 
 export function getScheduler(desiredRetention = 0.9): Promise<MorayScheduler> {
-  const clamped = Math.min(0.97, Math.max(0.75, Number(desiredRetention.toFixed(2))));
+  const safe =
+    typeof desiredRetention === 'number' && Number.isFinite(desiredRetention)
+      ? desiredRetention
+      : 0.9;
+  const clamped = Math.min(0.97, Math.max(0.75, Number(safe.toFixed(2))));
   let existing = schedulerCache.get(clamped);
   if (!existing) {
     existing = DefaultScheduler({
       desiredRetention: clamped,
       enableFuzz: true,
+    }).catch((err) => {
+      schedulerCache.delete(clamped);
+      throw err;
     });
     schedulerCache.set(clamped, existing);
   }
@@ -157,7 +164,9 @@ export function selectDailyQueue(
     .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
 
   const dueReviews = interleaveByCategory(dueRaw);
-  const remainingQuota = Math.max(0, dailyNewLimit - newIntroducedToday);
+  const safeLimit = Number.isFinite(dailyNewLimit) ? Math.max(0, Math.floor(dailyNewLimit)) : 0;
+  const safeIntro = Number.isFinite(newIntroducedToday) ? Math.max(0, Math.floor(newIntroducedToday)) : 0;
+  const remainingQuota = Math.max(0, safeLimit - safeIntro);
   const newRaw = cards
     .filter((c) => c.state === State.New)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));

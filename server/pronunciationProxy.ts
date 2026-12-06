@@ -8,6 +8,8 @@ import readline from 'node:readline';
 
 const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
 const MAX_JSON_BODY_BYTES = 9 * 1024 * 1024;
+const MAX_TARGET_TEXT_CHARS = 500;
+const MAX_PENDING_QUEUE = 8;
 const ALLOWED_AUDIO_EXTS = new Set(['.mp3', '.wav', '.ogg', '.webm', '.m4a']);
 const COLD_TIMEOUT_MS = 90_000;
 const WARM_TIMEOUT_MS = 25_000;
@@ -129,6 +131,14 @@ export function validatePronunciationPayload(raw: unknown):
       message: 'Falta la frase objetivo en ruso (targetTextRu).',
     };
   }
+  if (targetTextRu.length > MAX_TARGET_TEXT_CHARS) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'target_text_too_long',
+      message: `La frase objetivo supera el límite de ${MAX_TARGET_TEXT_CHARS} caracteres.`,
+    };
+  }
 
   const base64Body = rawBase64.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
   const padding = base64Body.endsWith('==') ? 2 : base64Body.endsWith('=') ? 1 : 0;
@@ -181,6 +191,7 @@ interface WorkerState {
   stderrLines: string[];
   warm: boolean;
   loading: boolean;
+  pendingCount: number;
   queue: Promise<void>;
   lineWaiters: Array<{
     resolve: (line: string) => void;
@@ -195,6 +206,7 @@ const worker: WorkerState = {
   stderrLines: [],
   warm: false,
   loading: false,
+  pendingCount: 0,
   queue: Promise.resolve(),
   lineWaiters: [],
 };
@@ -204,7 +216,10 @@ function formatWorkerError(baseMessage: string): string {
   return tail ? `${baseMessage} (${tail})` : baseMessage;
 }
 
-function resetWorker(err?: Error): void {
+function resetWorker(err?: Error, expectedProc?: ChildProcessWithoutNullStreams): void {
+  if (expectedProc && worker.proc !== expectedProc) {
+    return;
+  }
   const waiters = worker.lineWaiters.splice(0, worker.lineWaiters.length);
   for (const w of waiters) {
     w.reject(err ?? new Error(formatWorkerError('El proceso evaluador de pronunciación se cerró inesperadamente.')));
@@ -222,7 +237,7 @@ function resetWorker(err?: Error): void {
     }
     procToStop.kill();
     const forceKillTimer = setTimeout(() => {
-      if (procToStop.exitCode === null && !procToStop.killed) {
+      if (procToStop.exitCode === null && procToStop.signalCode === null) {
         procToStop.kill('SIGKILL');
       }
     }, 2000);
@@ -261,6 +276,7 @@ function ensureWorker(repoRoot: string): ChildProcessWithoutNullStreams {
   const stderrRl = readline.createInterface({ input: proc.stderr });
 
   stderrRl.on('line', (line) => {
+    if (worker.proc !== proc) return;
     const trimmed = line.trim();
     if (!trimmed) return;
     worker.stderrLines.push(trimmed);
@@ -270,6 +286,7 @@ function ensureWorker(repoRoot: string): ChildProcessWithoutNullStreams {
   });
 
   rl.on('line', (line) => {
+    if (worker.proc !== proc) return;
     worker.warm = true;
     worker.loading = false;
     const waiter = worker.lineWaiters.shift();
@@ -277,14 +294,17 @@ function ensureWorker(repoRoot: string): ChildProcessWithoutNullStreams {
   });
 
   proc.stdin.on('error', (err) => {
-    resetWorker(new Error(formatWorkerError(`Error al escribir al evaluador Python: ${err.message}`)));
+    if (worker.proc !== proc) return;
+    resetWorker(new Error(formatWorkerError(`Error al escribir al evaluador Python: ${err.message}`)), proc);
   });
 
   proc.on('error', (err) => {
-    resetWorker(new Error(formatWorkerError(`Error en el evaluador Python: ${err.message}`)));
+    if (worker.proc !== proc) return;
+    resetWorker(new Error(formatWorkerError(`Error en el evaluador Python: ${err.message}`)), proc);
   });
   proc.on('exit', (code) => {
-    resetWorker(new Error(formatWorkerError(`El evaluador Python terminó con código ${code ?? 'desconocido'}.`)));
+    if (worker.proc !== proc) return;
+    resetWorker(new Error(formatWorkerError(`El evaluador Python terminó con código ${code ?? 'desconocido'}.`)), proc);
   });
 
   worker.proc = proc;
@@ -313,7 +333,7 @@ function sendWorkerRequest(
           const idx = worker.lineWaiters.indexOf(waiter);
           if (idx >= 0) worker.lineWaiters.splice(idx, 1);
           const timeoutErr = new Error(formatWorkerError('Tiempo de espera agotado al evaluar pronunciación.'));
-          resetWorker(timeoutErr);
+          resetWorker(timeoutErr, proc);
           reject(timeoutErr);
         }, timeoutMs);
 
@@ -430,10 +450,22 @@ export async function handlePronunciationRequest(
     }
   }
 
+  if (worker.pendingCount >= MAX_PENDING_QUEUE) {
+    return {
+      status: 429,
+      body: {
+        ok: false,
+        code: 'pronunciation_busy',
+        message: 'Hay demasiadas evaluaciones en cola. Espera unos segundos e inténtalo de nuevo.',
+      },
+    };
+  }
+
   const tmpAudioPath = path.join(
     os.tmpdir(),
     `moray-pron-${randomUUID()}${parsed.data.ext}`,
   );
+  worker.pendingCount += 1;
   try {
     await fs.promises.writeFile(tmpAudioPath, parsed.data.audioBuffer);
     const result = await sendWorkerRequest(repoRoot, {
@@ -453,6 +485,7 @@ export async function handlePronunciationRequest(
       },
     };
   } finally {
+    worker.pendingCount = Math.max(0, worker.pendingCount - 1);
     await fs.promises.unlink(tmpAudioPath).catch(() => undefined);
   }
 }

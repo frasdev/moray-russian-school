@@ -37,6 +37,30 @@ const VALID_CYRILLIC_GROUP_IDS = new Set([
   'paired_vowels_signs',
 ]);
 
+const VALID_STRESS_MODES = new Set(['always', 'learning', 'hidden']);
+const VALID_STRANDS = new Set(['input', 'output', 'language_focused', 'fluency']);
+const VALID_LEMMA_STATUSES = new Set(['unknown', 'learning', 'known']);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isValidDateString(value: unknown): value is string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+}
+
+function isNonNegFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isIntInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
 class MorayDatabase extends Dexie {
   lemmaStates!: Table<LemmaStateRow, string>;
   srsCards!: Table<SrsCardRecord, string>;
@@ -112,12 +136,11 @@ export function parseAndValidateBackup(rawText: string): MorayBackupPayload {
     throw new Error('El archivo no contiene un JSON válido.');
   }
 
-  if (!parsed || typeof parsed !== 'object') {
+  if (!isPlainObject(parsed)) {
     throw new Error('Estructura de respaldo inválida.');
   }
 
-  const data = parsed as Record<string, unknown>;
-  if (data.version !== 1) {
+  if (parsed.version !== 1) {
     throw new Error('Versión de respaldo no compatible (se esperaba version: 1).');
   }
 
@@ -132,13 +155,13 @@ export function parseAndValidateBackup(rawText: string): MorayBackupPayload {
   ] as const;
 
   for (const key of requiredArrays) {
-    if (!Array.isArray(data[key])) {
+    if (!Array.isArray(parsed[key])) {
       throw new Error(`El respaldo no contiene la lista válida "${key}".`);
     }
   }
 
-  const s = data.settings as Record<string, unknown> | undefined;
-  if (!s || typeof s !== 'object' || (s.pace !== '15m' && s.pace !== '30m')) {
+  const s = parsed.settings;
+  if (!isPlainObject(s) || (s.pace !== '15m' && s.pace !== '30m')) {
     throw new Error('Configuración de usuario ausente o corrupta en el respaldo.');
   }
   if (
@@ -151,14 +174,129 @@ export function parseAndValidateBackup(rawText: string): MorayBackupPayload {
   if (s.showPhonetics !== undefined && typeof s.showPhonetics !== 'boolean') {
     throw new Error('Preferencia de pronunciación fácil inválida dentro del respaldo.');
   }
+  if (
+    s.desiredRetention !== undefined &&
+    (typeof s.desiredRetention !== 'number' ||
+      !Number.isFinite(s.desiredRetention) ||
+      s.desiredRetention < 0.75 ||
+      s.desiredRetention > 0.97)
+  ) {
+    throw new Error('Retención deseada inválida dentro de la configuración del respaldo.');
+  }
+  if (s.dailyNewLimit !== undefined && !isIntInRange(s.dailyNewLimit, 1, 12)) {
+    throw new Error('Límite diario de tarjetas nuevas inválido dentro del respaldo.');
+  }
+  if (
+    s.stressMode !== undefined &&
+    (typeof s.stressMode !== 'string' || !VALID_STRESS_MODES.has(s.stressMode))
+  ) {
+    throw new Error('Modo de acentos inválido dentro de la configuración del respaldo.');
+  }
+  if (s.phase0Completed !== undefined && typeof s.phase0Completed !== 'boolean') {
+    throw new Error('Estado de Fase 0 inválido dentro del respaldo.');
+  }
 
-  for (const card of data.srsCards as Array<Record<string, unknown>>) {
-    if (typeof card.id !== 'string' || typeof card.dueAt !== 'string' || Number.isNaN(Date.parse(card.dueAt))) {
+  for (const card of parsed.srsCards as unknown[]) {
+    if (
+      !isPlainObject(card) ||
+      !isNonEmptyString(card.id) ||
+      !isValidDateString(card.dueAt) ||
+      !isValidDateString(card.createdAt) ||
+      typeof card.category !== 'string' ||
+      typeof card.lemma !== 'string' ||
+      !isNonNegFinite(card.stability) ||
+      !isNonNegFinite(card.stabilityFast) ||
+      typeof card.difficulty !== 'number' ||
+      !Number.isFinite(card.difficulty) ||
+      !isNonNegFinite(card.reps) ||
+      !isNonNegFinite(card.lapses) ||
+      !isNonNegFinite(card.scheduledDays) ||
+      !isIntInRange(card.state, 0, 3) ||
+      (card.learningStep !== null && !isNonNegFinite(card.learningStep)) ||
+      typeof card.scheduleStatus !== 'string'
+    ) {
       throw new Error('Tarjeta SRS inválida dentro del respaldo.');
     }
   }
 
-  return data as unknown as MorayBackupPayload;
+  for (const row of parsed.strandLogs as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      typeof row.strand !== 'string' ||
+      !VALID_STRANDS.has(row.strand) ||
+      !isNonNegFinite(row.minutes) ||
+      !isValidDateString(row.loggedAt)
+    ) {
+      throw new Error('Registro de equilibrio Four Strands inválido dentro del respaldo.');
+    }
+  }
+
+  for (const row of parsed.piResults as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      typeof row.nonPositional !== 'boolean' ||
+      typeof row.correct !== 'boolean' ||
+      typeof row.category !== 'string' ||
+      !isValidDateString(row.answeredAt)
+    ) {
+      throw new Error('Registro PI inválido dentro del respaldo.');
+    }
+  }
+
+  for (const row of parsed.lemmaStates as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      !isNonEmptyString(row.lemma) ||
+      typeof row.status !== 'string' ||
+      !VALID_LEMMA_STATUSES.has(row.status) ||
+      !isValidDateString(row.updatedAt)
+    ) {
+      throw new Error('Estado de lema inválido dentro del respaldo.');
+    }
+  }
+
+  for (const row of parsed.revlogs as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      !isNonEmptyString(row.cardId) ||
+      !isIntInRange(row.rating, 1, 4) ||
+      !isIntInRange(row.stateBefore, 0, 3) ||
+      !isNonNegFinite(row.scheduledDays) ||
+      !isValidDateString(row.reviewedAt)
+    ) {
+      throw new Error('Registro de repaso inválido dentro del respaldo.');
+    }
+  }
+
+  for (const row of parsed.hvptResults as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      !isNonEmptyString(row.trialId) ||
+      !isNonEmptyString(row.contrastId) ||
+      typeof row.correct !== 'boolean' ||
+      !isValidDateString(row.answeredAt)
+    ) {
+      throw new Error('Registro HVPT inválido dentro del respaldo.');
+    }
+  }
+
+  for (const row of parsed.fluencyResults as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      !isNonEmptyString(row.storyId) ||
+      !isNonNegFinite(row.wpm) ||
+      typeof row.comprehensionPct !== 'number' ||
+      !Number.isFinite(row.comprehensionPct) ||
+      row.comprehensionPct < 0 ||
+      row.comprehensionPct > 100 ||
+      typeof row.counted !== 'boolean' ||
+      !isValidDateString(row.recordedAt)
+    ) {
+      throw new Error('Registro de fluidez inválido dentro del respaldo.');
+    }
+  }
+
+  return parsed as unknown as MorayBackupPayload;
 }
 
 export async function exportBackupJson(): Promise<string> {
