@@ -1,0 +1,56 @@
+name: Reporte de error
+description: Informa de un fallo reproducible en la aplicación web, audio offline, pronunciación o tutor local.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar un error. Este repositorio opera en modo **Solo Issues** (no se aceptan Pull Requests).
+        Si el fallo es una vulnerabilidad de seguridad, **no** publiques este Issue: usa **GitHub Security → Private vulnerability reporting**.
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Módulo afectado
+      options:
+        - Fase 0 (Cirílico)
+        - Ruso conversacional
+        - Lecturas graduadas
+        - Repaso FSRS / Cola
+        - Audio offline (MP3)
+        - Evaluación de pronunciación (Whisper)
+        - Tutor IA (MiniMax)
+        - Interfaz / Tema / Móvil
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del problema
+      description: Explica qué ocurrió y qué esperabas que sucediera.
+      placeholder: Al pulsar el botón de audio en...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      description: Indica la secuencia exacta de clics o comandos.
+      value: |
+        1. Ir a '...'
+        2. Hacer clic en '...'
+        3. Observar el error
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Navegador y sistema operativo
+      placeholder: "Ej.: Chrome 131 / Windows 11 (1440x900 o 390x844)"
+    validations:
+      required: true

@@ -1,0 +1,21 @@
+name: Policy - Issues Only (Close External PRs)
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  close-external-pr:
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment and close external PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr close "$PR_NUMBER" --repo "$REPO" --comment "Gracias por tu interés en este proyecto. Por política de seguridad, este repositorio solo acepta **Issues** y no admite Pull Requests externos. Por favor, abre un Issue describiendo el error o sugerencia."

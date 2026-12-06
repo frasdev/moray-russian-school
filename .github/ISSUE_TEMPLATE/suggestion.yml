@@ -1,0 +1,31 @@
+name: Sugerencia o corrección lingüística
+description: Propón una mejora pedagógica, corrección de ruso/acento tónico, cambio UX o mejora de documentación.
+title: "[Sugerencia]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por tu propuesta. Este repositorio opera en modo **Solo Issues** (no se aceptan Pull Requests).
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Tipo de propuesta
+      options:
+        - Corrección lingüística / acento ruso
+        - Mejora pedagógica
+        - Sugerencia de interfaz / UX
+        - Documentación
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Detalle de la propuesta
+      description: Describe el cambio sugerido, la unidad o sección afectada y la referencia o motivo si aplica.
+      placeholder: En la Unidad 2..., o en la sección...
+    validations:
+      required: true
