@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { STORIES } from '../data/stories';
 import { playRussianClip, stopActiveAudio } from '../lib/audio';
-import { computeCoverage, formatWordForMode, normalizeLemma } from '../lib/text';
+import { computeCoverage, formatWordForMode, normalizeLemma, stripStress } from '../lib/text';
 import type { LemmaStatus, StorySentence, StoryToken, StressMode } from '../types';
+import { SpeakerIcon } from './Icons';
 
 interface ReaderViewProps {
   stressMode: StressMode;
@@ -60,7 +61,7 @@ export function ReaderView({
 
   const handlePlaySentence = async (sentence: StorySentence) => {
     const res = await playRussianClip(sentence.audioUrl, sentence.textRu, playbackRate, loopSentence);
-    setAudioNote(res.noteEs);
+    if (res.noteEs) setAudioNote(res.noteEs);
   };
 
   const handleStartFluency = () => {
@@ -82,6 +83,7 @@ export function ReaderView({
   };
 
   const handleSubmitQuiz = async () => {
+    if (quizSubmitted) return;
     const correctCount = story.questions.filter(
       (q) => quizAnswers[q.id] === q.correctIndex,
     ).length;
@@ -103,7 +105,7 @@ export function ReaderView({
     : 'unknown';
 
   return (
-    <section aria-labelledby="reader-heading" className="card">
+    <section aria-labelledby="reader-heading" className="view-stack">
       <div className="row-between">
         <div>
           <h1 id="reader-heading">Lector de input graduado e inspector morfológico</h1>
@@ -117,10 +119,12 @@ export function ReaderView({
             <label htmlFor="story-select">Historia graduada</label>
             <select
               id="story-select"
-              className="select"
+              className="select select-inline"
               value={story.id}
               onChange={(e) => {
                 const nextIdx = STORIES.findIndex((s) => s.id === e.target.value);
+                stopActiveAudio();
+                setAudioNote(null);
                 setStoryIdx(nextIdx >= 0 ? nextIdx : 0);
                 setSelectedWord(null);
                 setFluencyStartMs(null);
@@ -139,7 +143,7 @@ export function ReaderView({
         </div>
       </div>
 
-      <div className="row-between card-subtle">
+      <div className="row-between surface-subtle">
         <div className="row-wrap">
           <span className="badge">{story.phase}</span>
           <span className="badge">{story.caseFocus}</span>
@@ -152,7 +156,7 @@ export function ReaderView({
           <label htmlFor="stress-select" className="muted">Acentos:</label>
           <select
             id="stress-select"
-            className="select"
+            className="select select-inline"
             disabled={fluencyStartMs !== null}
             value={effectiveMode}
             onChange={(e) => void onChangeStressMode(e.target.value as StressMode)}
@@ -165,7 +169,7 @@ export function ReaderView({
           <label htmlFor="rate-select" className="muted">Velocidad:</label>
           <select
             id="rate-select"
-            className="select"
+            className="select select-inline"
             value={String(playbackRate)}
             onChange={(e) => setPlaybackRate(Number(e.target.value) as 0.85 | 1 | 1.15)}
           >
@@ -176,7 +180,8 @@ export function ReaderView({
 
           <button
             type="button"
-            className={`btn btn-compact ${loopSentence ? 'btn-active' : ''}`}
+            aria-pressed={loopSentence}
+            className={`btn btn-compact btn-choice ${loopSentence ? 'is-selected' : ''}`}
             onClick={() => setLoopSentence((v) => !v)}
           >
             Bucle {loopSentence ? 'activo' : 'off'}
@@ -190,11 +195,13 @@ export function ReaderView({
         </div>
       )}
 
-      <div className="grid-2">
+      <div className="reader-layout">
         <div className="stack">
-          <div className="card-subtle">
+          <div className="view-stack">
             <div className="row-between">
-              <h2 lang="ru">{story.titleRu}</h2>
+              <h2 lang="ru">
+                {effectiveMode === 'hidden' ? stripStress(story.titleRu) : story.titleRu}
+              </h2>
               {fluencyStartMs === null ? (
                 <button type="button" className="btn btn-compact" onClick={handleStartFluency}>
                   Medir fluidez (sin acentos)
@@ -208,7 +215,7 @@ export function ReaderView({
             <p className="muted">{story.targetNoteEs}</p>
 
             <div className="stack">
-              {story.sentences.map((sentence) => (
+              {story.sentences.map((sentence, idx) => (
                 <div className="card" key={sentence.id}>
                   <div className="row-between">
                     <div className="ru-display">
@@ -239,13 +246,15 @@ export function ReaderView({
                       <button
                         type="button"
                         className="btn btn-compact"
+                        aria-label={`Escuchar frase ${idx + 1}`}
                         onClick={() => void handlePlaySentence(sentence)}
                       >
-                        Escuchar frase
+                        <SpeakerIcon /> Escuchar frase
                       </button>
                       <button
                         type="button"
                         className="btn btn-compact"
+                        aria-label={`Detener frase ${idx + 1}`}
                         onClick={stopActiveAudio}
                       >
                         Detener
@@ -258,7 +267,7 @@ export function ReaderView({
           </div>
         </div>
 
-        <aside aria-label="Inspector morfológico" className="card-subtle">
+        <aside aria-label="Inspector morfológico" className="surface-card reader-inspector">
           <h2>Inspector morfológico</h2>
           {!selectedWord ? (
             <p className="muted">
@@ -384,7 +393,7 @@ export function ReaderView({
             <button
               type="button"
               className="btn btn-compact"
-              disabled={Object.keys(quizAnswers).length < story.questions.length}
+              disabled={quizSubmitted || Object.keys(quizAnswers).length < story.questions.length}
               onClick={() => void handleSubmitQuiz()}
             >
               Comprobar comprensión

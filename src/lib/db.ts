@@ -26,7 +26,16 @@ export const DEFAULT_SETTINGS: UserSettings = {
   dailyNewLimit: 6,
   desiredRetention: 0.9,
   phase0Completed: false,
+  visitedCyrillicGroups: ['true_friends'],
+  showPhonetics: true,
 };
+
+const VALID_CYRILLIC_GROUP_IDS = new Set([
+  'true_friends',
+  'false_friends',
+  'new_and_sibilants',
+  'paired_vowels_signs',
+]);
 
 class MorayDatabase extends Dexie {
   lemmaStates!: Table<LemmaStateRow, string>;
@@ -132,6 +141,16 @@ export function parseAndValidateBackup(rawText: string): MorayBackupPayload {
   if (!s || typeof s !== 'object' || (s.pace !== '15m' && s.pace !== '30m')) {
     throw new Error('Configuración de usuario ausente o corrupta en el respaldo.');
   }
+  if (
+    s.visitedCyrillicGroups !== undefined &&
+    (!Array.isArray(s.visitedCyrillicGroups) ||
+      s.visitedCyrillicGroups.some((g) => typeof g !== 'string' || !VALID_CYRILLIC_GROUP_IDS.has(g)))
+  ) {
+    throw new Error('Bloques de cirílico inválidos dentro de la configuración del respaldo.');
+  }
+  if (s.showPhonetics !== undefined && typeof s.showPhonetics !== 'boolean') {
+    throw new Error('Preferencia de pronunciación fácil inválida dentro del respaldo.');
+  }
 
   for (const card of data.srsCards as Array<Record<string, unknown>>) {
     if (typeof card.id !== 'string' || typeof card.dueAt !== 'string' || Number.isNaN(Date.parse(card.dueAt))) {
@@ -158,7 +177,7 @@ export async function exportBackupJson(): Promise<string> {
   const payload: MorayBackupPayload = {
     version: 1,
     exportedAt: new Date().toISOString(),
-    settings: settings ?? DEFAULT_SETTINGS,
+    settings: { ...DEFAULT_SETTINGS, ...(settings ?? {}) },
     lemmaStates,
     srsCards,
     revlogs,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Grade } from 'ts-fsrs';
-import { playRussianClip } from '../lib/audio';
+import { playRussianClip, stopActiveAudio } from '../lib/audio';
 import {
   getQueueHealth,
   getScheduler,
@@ -8,7 +8,9 @@ import {
   selectDailyQueue,
   type MorayScheduler,
 } from '../lib/fsrs';
+import { toLocalDateKey } from '../lib/text';
 import type { PaceMode, RevlogRecord, SrsCardRecord } from '../types';
+import { SpeakerIcon } from './Icons';
 
 interface SrsQueueViewProps {
   cards: SrsCardRecord[];
@@ -32,6 +34,7 @@ export function SrsQueueView({
   const [scheduler, setScheduler] = useState<MorayScheduler | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [audioNote, setAudioNote] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
@@ -43,19 +46,40 @@ export function SrsQueueView({
     };
   }, [desiredRetention]);
 
-  const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  useEffect(() => {
+    const horizonMs = nowMs + 60 * 60 * 1000;
+    let earliestDueMs: number | null = null;
+    for (const card of cards) {
+      if (card.state === 0) continue;
+      const dueMs = Date.parse(card.dueAt);
+      if (Number.isNaN(dueMs) || dueMs <= nowMs || dueMs > horizonMs) continue;
+      if (earliestDueMs === null || dueMs < earliestDueMs) {
+        earliestDueMs = dueMs;
+      }
+    }
+    if (earliestDueMs === null) return;
+    const delayMs = Math.max(250, earliestDueMs - nowMs + 50);
+    const timer = window.setTimeout(() => {
+      setNowMs(Date.now());
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [cards, nowMs]);
+
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const todayStr = toLocalDateKey(now);
   const newIntroducedToday = useMemo(
     () =>
       revlogs.filter(
-        (r) => r.stateBefore === 0 && r.reviewedAt.slice(0, 10) === todayStr,
+        (r) => r.stateBefore === 0 && toLocalDateKey(r.reviewedAt) === todayStr,
       ).length,
     [revlogs, todayStr],
   );
 
   const { dueReviews, newAllowed, queue } = useMemo(
     () => selectDailyQueue(cards, now, dailyNewLimit, newIntroducedToday),
-    [cards, dailyNewLimit, newIntroducedToday],
+    [cards, now, dailyNewLimit, newIntroducedToday],
   );
 
   const health = useMemo(
@@ -66,11 +90,11 @@ export function SrsQueueView({
   const activeCard = queue[0];
   const previews = useMemo(() => {
     if (!scheduler || !activeCard) return [];
-    return previewCardRatings(scheduler, activeCard, new Date());
-  }, [scheduler, activeCard]);
+    return previewCardRatings(scheduler, activeCard, now);
+  }, [scheduler, activeCard, now]);
 
   return (
-    <section aria-labelledby="srs-heading" className="card">
+    <section aria-labelledby="srs-heading" className="view-stack">
       <div className="row-between">
         <div>
           <h1 id="srs-heading">Cola de recuperación contextual (ts-fsrs)</h1>
@@ -95,7 +119,7 @@ export function SrsQueueView({
       )}
 
       {!activeCard ? (
-        <div className="card-subtle">
+        <div className="surface-card">
           <h2>Cola diaria completada</h2>
           <p className="muted">
             No quedan repasos vencidos ni nuevas tarjetas dentro de tu presupuesto de hoy. Pasa al Lector graduado o a Processing Instruction.
@@ -107,7 +131,7 @@ export function SrsQueueView({
           </div>
         </div>
       ) : (
-        <article className="card-subtle">
+        <article className="surface-card">
           <div className="row-between">
             <div className="row-wrap">
               <span className="badge">{activeCard.category}</span>
@@ -128,10 +152,12 @@ export function SrsQueueView({
                   activeCard.audioUrl,
                   activeCard.sentenceRu.replace('[___]', activeCard.answerRu),
                   1,
-                ).then((res) => setAudioNote(res.noteEs));
+                ).then((res) => {
+                  if (res.noteEs) setAudioNote(res.noteEs);
+                });
               }}
             >
-              Escuchar frase
+              <SpeakerIcon /> Escuchar frase
             </button>
           </div>
 
@@ -166,8 +192,12 @@ export function SrsQueueView({
                     type="button"
                     className={`btn ${p.grade === 3 ? 'btn-primary' : ''}`}
                     onClick={() => {
+                      stopActiveAudio();
+                      setAudioNote(null);
                       setRevealed(false);
-                      void onReviewCard(activeCard, p.grade);
+                      void onReviewCard(activeCard, p.grade).finally(() => {
+                        setNowMs(Date.now());
+                      });
                     }}
                   >
                     <span>{p.labelEs}</span>

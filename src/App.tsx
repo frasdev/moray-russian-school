@@ -5,8 +5,10 @@ import { SRS_SEED_CARDS } from './data/srsSeeds';
 import { DEFAULT_SETTINGS, db, ensureSeeded, setLemmaStatus } from './lib/db';
 import { applyCardReview, buildCardRecordFromSeed, getScheduler } from './lib/fsrs';
 import { computeRealMetrics } from './lib/metrics';
-import { normalizeLemma } from './lib/text';
+import { normalizeLemma, toLocalDateKey } from './lib/text';
+import { stopActiveAudio } from './lib/audio';
 import type {
+  CyrillicGroup,
   FluencyResultRecord,
   HvptResultRecord,
   LemmaStatus,
@@ -23,6 +25,7 @@ import type {
   UserSettings,
 } from './types';
 import { MetricsView } from './components/MetricsView';
+import { ConversationalView } from './components/ConversationalView';
 import { Phase0Lab } from './components/Phase0Lab';
 import { PiTrainerView } from './components/PiTrainerView';
 import { ReaderView } from './components/ReaderView';
@@ -31,8 +34,10 @@ import { SrsQueueView } from './components/SrsQueueView';
 import { TodayDashboard, type AppSection } from './components/TodayDashboard';
 import { TutorDrawer } from './components/TutorDrawer';
 
-const SECTION_META: Array<{ id: AppSection; label: string; title: string }> = [
-  { id: 'today', label: 'Hoy', title: 'Hoy' },
+type TopSection = 'conversational' | 'grammar';
+
+const GRAMMAR_SECTION_META: Array<{ id: AppSection; label: string; title: string }> = [
+  { id: 'today', label: 'Resumen (Hoy)', title: 'Resumen (Hoy)' },
   { id: 'phase0', label: 'Fase 0 · Cirílico y HVPT', title: 'Fase 0: Cirílico y HVPT' },
   { id: 'reader', label: 'Lector graduado', title: 'Lector graduado' },
   { id: 'srs', label: 'Cola FSRS', title: 'Cola FSRS' },
@@ -41,7 +46,8 @@ const SECTION_META: Array<{ id: AppSection; label: string; title: string }> = [
 ];
 
 export default function App() {
-  const [section, setSection] = useState<AppSection>('today');
+  const [topSection, setTopSection] = useState<TopSection>('conversational');
+  const [grammarSection, setGrammarSection] = useState<AppSection>('today');
   const [ready, setReady] = useState(false);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [lemmaStates, setLemmaStates] = useState<Record<string, LemmaStatus>>({});
@@ -58,6 +64,11 @@ export default function App() {
   const [tutorCtx, setTutorCtx] = useState<TutorContextPayload | null>(null);
   const [tutorDraft, setTutorDraft] = useState('');
   const [announcement, setAnnouncement] = useState('');
+
+  const [phase0SubTab, setPhase0SubTab] = useState<'cyrillic' | 'hvpt'>('cyrillic');
+  const [phase0GroupIdx, setPhase0GroupIdx] = useState(0);
+  const [phase0DrillIdx, setPhase0DrillIdx] = useState(0);
+  const [phase0HvptIdx, setPhase0HvptIdx] = useState(0);
 
   const reloadAll = useCallback(async () => {
     await ensureSeeded(SRS_SEED_CARDS);
@@ -77,7 +88,7 @@ export default function App() {
       lemmaMap[row.lemma] = row.status;
     }
 
-    setSettings(cfg ?? DEFAULT_SETTINGS);
+    setSettings(cfg ? { ...DEFAULT_SETTINGS, ...cfg } : DEFAULT_SETTINGS);
     setLemmaStates(lemmaMap);
     setSrsCards(cards);
     setRevlogs(revs);
@@ -92,14 +103,25 @@ export default function App() {
   }, [reloadAll]);
 
   useEffect(() => {
-    const active = SECTION_META.find((m) => m.id === section);
-    document.title = active ? `${active.title} · moray` : 'moray · Escuela científica de ruso';
-  }, [section]);
+    stopActiveAudio();
+    if (topSection === 'conversational') {
+      document.title = 'Ruso conversacional · moray';
+      return;
+    }
+    const active = GRAMMAR_SECTION_META.find((m) => m.id === grammarSection);
+    document.title = active ? `${active.title} · Gramática · moray` : 'Gramática · moray';
+  }, [topSection, grammarSection]);
 
   const handleSaveSettings = async (patch: Partial<UserSettings>) => {
-    const updated = { ...settings, ...patch, id: 'default' as const };
+    const updated = { ...DEFAULT_SETTINGS, ...settings, ...patch, id: 'default' as const };
     await db.settings.put(updated);
     setSettings(updated);
+  };
+
+  const handleMarkCyrillicGroupVisited = async (groupId: CyrillicGroup['id']) => {
+    const current = settings.visitedCyrillicGroups ?? DEFAULT_SETTINGS.visitedCyrillicGroups ?? ['true_friends'];
+    if (current.includes(groupId)) return;
+    await handleSaveSettings({ visitedCyrillicGroups: [...current, groupId] });
   };
 
   const logStrand = async (strand: StrandType, minutes: number, note?: string) => {
@@ -250,10 +272,19 @@ export default function App() {
     return srsCards.filter((c) => c.state !== 0 && Date.parse(c.dueAt) <= nowMs).length;
   }, [srsCards]);
 
+  const newAvailableCount = useMemo(() => {
+    const todayKey = toLocalDateKey(new Date());
+    const introducedToday = revlogs.filter(
+      (r) => r.stateBefore === 0 && toLocalDateKey(r.reviewedAt) === todayKey,
+    ).length;
+    const totalNewCards = srsCards.filter((c) => c.state === 0).length;
+    return Math.min(totalNewCards, Math.max(0, settings.dailyNewLimit - introducedToday));
+  }, [srsCards, revlogs, settings.dailyNewLimit]);
+
   const todayMinutes = useMemo(() => {
-    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const todayKey = toLocalDateKey(new Date());
     return strandLogs
-      .filter((s) => s.loggedAt.slice(0, 10) === todayPrefix)
+      .filter((s) => toLocalDateKey(s.loggedAt) === todayKey)
       .reduce((acc, s) => acc + s.minutes, 0);
   }, [strandLogs]);
 
@@ -275,85 +306,137 @@ export default function App() {
         {announcement}
       </div>
 
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-name">moray</span>
-          <span className="brand-tag">Escuela personal de ruso · SLA + F5-TTS + FSRS</span>
+      <header className="app-header">
+        <div className="app-header-main">
+          <div className="brand">
+            <span className="brand-name">moray</span>
+          </div>
+
+          <nav aria-label="Secciones principales" className="section-switcher">
+            <button
+              type="button"
+              aria-current={topSection === 'conversational' ? 'page' : undefined}
+              className="nav-pill"
+              onClick={() => setTopSection('conversational')}
+            >
+              Ruso conversacional
+            </button>
+            <button
+              type="button"
+              aria-current={topSection === 'grammar' ? 'page' : undefined}
+              className="nav-pill"
+              onClick={() => setTopSection('grammar')}
+            >
+              Gramática
+            </button>
+          </nav>
         </div>
 
         <div className="topbar-actions">
           <button
             type="button"
-            className="btn btn-compact"
+            className="btn btn-compact btn-utility"
+            aria-label="Tabla de casos"
+            title="Tabla de casos"
             onClick={() => {
               setDialogTab('cases');
               setDialogOpen(true);
             }}
           >
-            Tabla de casos
+            Casos
           </button>
           <button
             type="button"
-            className="btn btn-compact"
+            className="btn btn-compact btn-utility"
+            aria-label="Ajustes y respaldo"
+            title="Ajustes y respaldo"
             onClick={() => {
               setDialogTab('settings');
               setDialogOpen(true);
             }}
           >
-            Ajustes y respaldo
+            Ajustes
           </button>
           <button
             type="button"
             className={`btn btn-compact ${tutorOpen ? 'btn-active' : 'btn-primary'}`}
             aria-expanded={tutorOpen}
+            aria-label={tutorOpen ? 'Ocultar Tutor MiniMax' : 'Abrir Tutor MiniMax'}
             onClick={() => setTutorOpen((v) => !v)}
           >
-            {tutorOpen ? 'Ocultar Tutor MiniMax' : 'Tutor MiniMax'}
+            {tutorOpen ? 'Ocultar tutor' : 'Tutor'}
           </button>
         </div>
       </header>
 
-      <nav aria-label="Módulos de estudio" className="nav-tabs">
-        {SECTION_META.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={section === item.id ? 'page' : undefined}
-            className="btn btn-tab btn-compact"
-            onClick={() => setSection(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      {topSection === 'grammar' && (
+        <nav aria-label="Módulos de gramática" className="subnav-strip rail-scroll">
+          {GRAMMAR_SECTION_META.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={grammarSection === item.id ? 'page' : undefined}
+              className="nav-pill"
+              onClick={() => setGrammarSection(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       <div className={`workspace-grid ${tutorOpen ? 'with-tutor' : ''}`}>
         <main id="main-content" tabIndex={-1}>
           {!ready ? (
-            <div className="card">
+            <div className="surface-card">
               <p className="muted">Cargando base de estudio local...</p>
             </div>
-          ) : section === 'today' ? (
+          ) : topSection === 'conversational' ? (
+            <ConversationalView
+              showPhonetics={settings.showPhonetics ?? true}
+              onChangeShowPhonetics={(show) => handleSaveSettings({ showPhonetics: show })}
+              onOpenTutorWithContext={(ctx) => {
+                setTutorCtx(ctx);
+                setTutorOpen(true);
+              }}
+              onLogStrand={logStrand}
+              onAnnounce={setAnnouncement}
+            />
+          ) : grammarSection === 'today' ? (
             <TodayDashboard
               settings={settings}
               dueCount={dueCount}
+              newAvailableCount={newAvailableCount}
               todayMinutes={todayMinutes}
               onChangePace={(pace: PaceMode) => handleSaveSettings({ pace })}
-              onNavigate={setSection}
+              onNavigate={(target) => {
+                setTopSection('grammar');
+                setGrammarSection(target);
+              }}
               onLogQuickStrand={(strand, minutes, note) => logStrand(strand, minutes, note)}
               onOpenTutorPrompt={(prompt) => {
                 setTutorDraft(prompt);
                 setTutorOpen(true);
               }}
             />
-          ) : section === 'phase0' ? (
+          ) : grammarSection === 'phase0' ? (
             <Phase0Lab
               phase0Completed={settings.phase0Completed}
+              visitedGroupIds={settings.visitedCyrillicGroups ?? DEFAULT_SETTINGS.visitedCyrillicGroups ?? ['true_friends']}
+              subTab={phase0SubTab}
+              groupIdx={phase0GroupIdx}
+              drillIdx={phase0DrillIdx}
+              hvptIdx={phase0HvptIdx}
+              onChangeSubTab={setPhase0SubTab}
+              onChangeGroupIdx={setPhase0GroupIdx}
+              onChangeDrillIdx={setPhase0DrillIdx}
+              onChangeHvptIdx={setPhase0HvptIdx}
+              onMarkGroupVisited={handleMarkCyrillicGroupVisited}
               onCompletePhase0={(completed) => handleSaveSettings({ phase0Completed: completed })}
               onRecordHvpt={handleRecordHvpt}
               onAnnounce={setAnnouncement}
             />
-          ) : section === 'reader' ? (
+          ) : grammarSection === 'reader' ? (
             <ReaderView
               stressMode={settings.stressMode}
               lemmaStates={lemmaStates}
@@ -368,7 +451,7 @@ export default function App() {
               }}
               onAnnounce={setAnnouncement}
             />
-          ) : section === 'srs' ? (
+          ) : grammarSection === 'srs' ? (
             <SrsQueueView
               cards={srsCards}
               revlogs={revlogs}
@@ -376,9 +459,12 @@ export default function App() {
               desiredRetention={settings.desiredRetention}
               pace={settings.pace}
               onReviewCard={handleReviewCard}
-              onOpenReader={() => setSection('reader')}
+              onOpenReader={() => {
+                setTopSection('grammar');
+                setGrammarSection('reader');
+              }}
             />
-          ) : section === 'pi' ? (
+          ) : grammarSection === 'pi' ? (
             <PiTrainerView
               onRecordPi={handleRecordPi}
               onOpenCaseReference={() => {

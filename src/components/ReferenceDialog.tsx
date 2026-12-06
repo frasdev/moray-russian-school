@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CASE_REFERENCE_ROWS, VERB_RULES_SUMMARY } from '../data/referenceCases';
 import { exportBackupJson, importBackupJson } from '../lib/db';
+import { toLocalDateKey } from '../lib/text';
 import type { PaceMode, StressMode, UserSettings } from '../types';
 
 export type DialogTab = 'cases' | 'settings';
@@ -27,6 +28,7 @@ export function ReferenceDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [tab, setTab] = useState<DialogTab>(initialTab);
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [backupMessage, setBackupMessage] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export function ReferenceDialog({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `moray-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `moray-respaldo-${toLocalDateKey(new Date())}.json`;
     link.click();
     URL.revokeObjectURL(url);
     setBackupMessage({ kind: 'ok', text: 'Respaldo JSON descargado correctamente.' });
@@ -111,17 +113,21 @@ export function ReferenceDialog({
           <h1 id={titleId} className="dialog-title">
             {tab === 'cases' ? 'Tabla de 6 casos (solo referencia)' : 'Ajustes de estudio y respaldo'}
           </h1>
-          <div className="row-wrap">
+          <div className="row-wrap" role="tablist" aria-label="Secciones de referencia y ajustes">
             <button
               type="button"
-              className={`btn btn-compact ${tab === 'cases' ? 'btn-active' : ''}`}
+              role="tab"
+              aria-selected={tab === 'cases'}
+              className="nav-pill"
               onClick={() => setTab('cases')}
             >
               Casos y reglas
             </button>
             <button
               type="button"
-              className={`btn btn-compact ${tab === 'settings' ? 'btn-active' : ''}`}
+              role="tab"
+              aria-selected={tab === 'settings'}
+              className="nav-pill"
               onClick={() => setTab('settings')}
             >
               Ajustes y JSON
@@ -179,7 +185,7 @@ export function ReferenceDialog({
           </>
         ) : (
           <div className="grid-2">
-            <div className="card-subtle">
+            <div className="surface-card">
               <h2>Ritmo y motor FSRS</h2>
               <div className="field">
                 <label htmlFor="cfg-pace">Sesión diaria objetivo</label>
@@ -252,16 +258,26 @@ export function ReferenceDialog({
               </div>
               <div className="field">
                 <label htmlFor="cfg-import">Restaurar desde respaldo JSON</label>
-                <input
-                  id="cfg-import"
-                  type="file"
-                  accept="application/json,.json"
-                  className="input"
-                  onChange={(e) => {
-                    void handleImport(e.target.files?.[0]);
-                    e.currentTarget.value = '';
-                  }}
-                />
+                <div className="file-picker-row">
+                  <input
+                    id="cfg-import"
+                    type="file"
+                    accept="application/json,.json"
+                    className="visually-hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      setSelectedFileName(file ? file.name : null);
+                      void handleImport(file);
+                      e.currentTarget.value = '';
+                    }}
+                  />
+                  <label htmlFor="cfg-import" className="btn btn-compact">
+                    Elegir archivo JSON
+                  </label>
+                  <span className="muted">
+                    {selectedFileName ?? 'Ningún archivo seleccionado'}
+                  </span>
+                </div>
               </div>
               {backupMessage && (
                 <div className={`notice notice-${backupMessage.kind}`}>

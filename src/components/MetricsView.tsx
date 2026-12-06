@@ -14,7 +14,7 @@ const STRAND_LABELS: Record<StrandType, string> = {
 
 export function MetricsView({ summary }: MetricsViewProps) {
   return (
-    <section aria-labelledby="metrics-heading" className="card">
+    <section aria-labelledby="metrics-heading" className="view-stack">
       <div>
         <h1 id="metrics-heading">Métricas reales de adquisición (sin rachas ni XP)</h1>
         <p className="muted">
@@ -23,7 +23,7 @@ export function MetricsView({ summary }: MetricsViewProps) {
       </div>
 
       <div className="grid-4">
-        <article className="card-subtle">
+        <article className="surface-card">
           <span className="muted">Lemas consolidados (FSRS S ≥ 21 d)</span>
           <div className="metric-number">{summary.consolidated21d}</div>
           <p className="muted">
@@ -31,7 +31,7 @@ export function MetricsView({ summary }: MetricsViewProps) {
           </p>
         </article>
 
-        <article className="card-subtle">
+        <article className="surface-card">
           <span className="muted">Procesamiento morfológico (PI sin pista posicional)</span>
           <div className="metric-number">
             {summary.piNonPositional.accuracyPct !== null
@@ -43,7 +43,7 @@ export function MetricsView({ summary }: MetricsViewProps) {
           </p>
         </article>
 
-        <article className="card-subtle">
+        <article className="surface-card">
           <span className="muted">Fluidez lectora (comprensión ≥ 80%)</span>
           <div className="metric-number">
             {summary.fluency.latestWpm !== null ? `${summary.fluency.latestWpm} PPM` : '—'}
@@ -56,7 +56,7 @@ export function MetricsView({ summary }: MetricsViewProps) {
           </p>
         </article>
 
-        <article className="card-subtle">
+        <article className="surface-card">
           <span className="muted">Retención observada FSRS</span>
           <div className="metric-number">
             {summary.observedRetentionPct !== null ? `${summary.observedRetentionPct}%` : '—'}
@@ -77,7 +77,7 @@ export function MetricsView({ summary }: MetricsViewProps) {
       )}
 
       <div className="grid-2">
-        <article className="card-subtle">
+        <article className="surface-card">
           <h2>Balance de Four Strands (últimos 7 días)</h2>
           <div className="data-table-wrap">
             <table className="data-table">
@@ -102,7 +102,7 @@ export function MetricsView({ summary }: MetricsViewProps) {
           </div>
         </article>
 
-        <article className="card-subtle">
+        <article className="surface-card">
           <h2>Precisión PI por categoría morfológica</h2>
           {summary.piNonPositional.byCategory.length === 0 ? (
             <p className="muted">

@@ -86,7 +86,7 @@ export function TutorDrawer({
   };
 
   return (
-    <aside aria-label="Tutor y corrector MiniMax" className="card">
+    <aside aria-label="Tutor y corrector MiniMax" className="surface-card tutor-drawer">
       <div className="row-between">
         <div>
           <h2>Tutor / Corrector MiniMax</h2>
@@ -96,8 +96,14 @@ export function TutorDrawer({
               : 'Comprobando proxy local...'}
           </p>
         </div>
-        <button type="button" className="btn btn-compact" onClick={onClose}>
-          Ocultar
+        <button
+          type="button"
+          className="btn btn-icon btn-utility"
+          aria-label="Ocultar tutor"
+          title="Ocultar tutor"
+          onClick={onClose}
+        >
+          ✕
         </button>
       </div>
 
@@ -127,14 +133,16 @@ export function TutorDrawer({
         <div className="row-wrap">
           <button
             type="button"
-            className={`btn btn-compact ${mode === 'correct' ? 'btn-active' : ''}`}
+            aria-pressed={mode === 'correct'}
+            className={`btn btn-compact btn-choice ${mode === 'correct' ? 'is-selected' : ''}`}
             onClick={() => setMode('correct')}
           >
             Corregir mi ruso
           </button>
           <button
             type="button"
-            className={`btn btn-compact ${mode === 'explain' ? 'btn-active' : ''}`}
+            aria-pressed={mode === 'explain'}
+            className={`btn btn-compact btn-choice ${mode === 'explain' ? 'is-selected' : ''}`}
             onClick={() => setMode('explain')}
           >
             Explicar duda

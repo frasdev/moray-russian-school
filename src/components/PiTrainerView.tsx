@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { PI_DRILLS } from '../data/piDrills';
-import { playRussianClip } from '../lib/audio';
+import { playRussianClip, stopActiveAudio } from '../lib/audio';
 import type { PiDrillItem } from '../types';
+import { SpeakerIcon } from './Icons';
 
 interface PiTrainerViewProps {
   onRecordPi: (item: PiDrillItem, correct: boolean) => Promise<void>;
@@ -47,7 +48,7 @@ export function PiTrainerView({
   };
 
   return (
-    <section aria-labelledby="pi-heading" className="card">
+    <section aria-labelledby="pi-heading" className="view-stack">
       <div className="row-between">
         <div>
           <h1 id="pi-heading">Entrenador de Processing Instruction (Casos y Aspecto)</h1>
@@ -65,8 +66,11 @@ export function PiTrainerView({
           <button
             key={k}
             type="button"
-            className={`btn btn-compact ${kindFilter === k ? 'btn-active' : ''}`}
+            aria-pressed={kindFilter === k}
+            className={`btn btn-compact btn-choice ${kindFilter === k ? 'is-selected' : ''}`}
             onClick={() => {
+              stopActiveAudio();
+              setAudioNote(null);
               setKindFilter(k);
               setIndex(0);
               setPicked(null);
@@ -83,7 +87,7 @@ export function PiTrainerView({
         </div>
       )}
 
-      <article className="card-subtle">
+      <article className="surface-card">
         <div className="row-between">
           <div className="row-wrap">
             <span className="badge">{item.category}</span>
@@ -96,16 +100,16 @@ export function PiTrainerView({
               type="button"
               className="btn btn-compact"
               onClick={() =>
-                void playRussianClip(item.audioUrl, item.sentenceRu, 1).then((r) =>
-                  setAudioNote(r.noteEs),
-                )
+                void playRussianClip(item.audioUrl, item.sentenceRu, 1).then((r) => {
+                  if (r.noteEs) setAudioNote(r.noteEs);
+                })
               }
             >
-              Escuchar frase
+              <SpeakerIcon /> Escuchar frase
             </button>
             <button
               type="button"
-              className="btn btn-compact"
+              className="btn btn-compact btn-utility"
               onClick={() =>
                 onOpenTutorWithContext({
                   lessonTitle: `Processing Instruction · ${item.category}`,
@@ -125,19 +129,41 @@ export function PiTrainerView({
         <div className="stack">
           {item.optionsEs.map((opt, idx) => {
             const isCorrect = item.correctIndex === idx;
+            const isPicked = picked === idx;
+            const feedbackClass =
+              picked === null
+                ? ''
+                : item.kind === 'referential'
+                  ? isCorrect
+                    ? 'is-correct'
+                    : isPicked
+                      ? 'is-wrong'
+                      : ''
+                  : isPicked
+                    ? 'is-selected'
+                    : '';
+            const prefix =
+              picked !== null && item.kind === 'referential'
+                ? isCorrect
+                  ? '✓ '
+                  : isPicked
+                    ? '✗ '
+                    : ''
+                : picked !== null && isPicked
+                  ? '✓ '
+                  : '';
             return (
               <button
                 key={opt}
                 type="button"
                 disabled={picked !== null}
-                className={`btn ${
-                  picked !== null && item.kind === 'referential' && isCorrect
-                    ? 'btn-primary'
-                    : ''
-                }`}
+                className={`btn btn-choice ${feedbackClass}`.trim()}
                 onClick={() => void handleSelect(idx)}
               >
-                {opt}
+                <span>
+                  {prefix}
+                  {opt}
+                </span>
               </button>
             );
           })}
@@ -154,6 +180,8 @@ export function PiTrainerView({
               type="button"
               className="btn btn-primary btn-compact"
               onClick={() => {
+                stopActiveAudio();
+                setAudioNote(null);
                 setPicked(null);
                 setIndex((prev) => prev + 1);
               }}

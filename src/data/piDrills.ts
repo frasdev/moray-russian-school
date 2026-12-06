@@ -80,7 +80,7 @@ export const PI_DRILLS: PiDrillItem[] = [
     nonPositional: true,
     sentenceRu: 'Студе́нты слу́шают но́вого профе́ссора.',
     audioUrl: '/audio/corpus/pi-dom-2.mp3',
-    questionEs: 'El adjetivo но́вого acaba en -ого: ¿qué indica sobre профессор?',
+    questionEs: 'El adjetivo но́вого acaba en -ого: ¿qué indica sobre профе́ссор?',
     optionsEs: [
       'Que es objeto directo animado (al nuevo profesor)',
       'Que el profesor es quien escucha',
@@ -126,7 +126,7 @@ export const PI_DRILLS: PiDrillItem[] = [
     kind: 'referential',
     category: 'Dativo Experimentante',
     nonPositional: true,
-    sentenceRu: 'Бра́ту ну́жно вре́мя, но ему́ нра́вится эта рабо́та.',
+    sentenceRu: 'Бра́ту ну́жно вре́мя, но ему́ нра́вится э́та рабо́та.',
     audioUrl: '/audio/corpus/pi-dat-1.mp3',
     questionEs: '¿A quién le gusta el trabajo y necesita tiempo?',
     optionsEs: ['Al hermano', 'Al hablante ("yo")'],

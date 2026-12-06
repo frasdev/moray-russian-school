@@ -5,7 +5,7 @@ from pathlib import Path
 
 from f5_tts.api import F5TTS
 
-from generate_samples import ensure_model_files, load_reference_voice, to_f5_stress, wav_to_mp3
+from generate_samples import ensure_model_files, load_preprocessed_voice, synthesize_with_qa, to_f5_stress
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = ROOT / "scripts" / "tts" / "corpus_manifest.json"
@@ -31,7 +31,14 @@ def main() -> None:
         return
 
     ckpt_path, vocab_path = ensure_model_files()
-    ref_wav, ref_text = load_reference_voice()
+    needed_voices = {"primary"} | {item.get("voice", "primary") for item in pending}
+    voices: dict[str, tuple[Path, str, float]] = {}
+    for key in sorted(needed_voices):
+        try:
+            voices[key] = load_preprocessed_voice(key)
+        except (KeyError, FileNotFoundError):
+            if key == "primary":
+                raise
 
     tts = F5TTS(
         model="F5TTS_v1_Base",
@@ -40,25 +47,39 @@ def main() -> None:
         device="cuda",
     )
 
+    passed_count = 0
+    failed_ids: list[str] = []
     with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
         for idx, item in enumerate(pending, start=1):
             f5_text = item.get("f5_text") or to_f5_stress(item["text_ru"])
-            tmp_wav = Path(tmp_dir) / f"{item['id']}.wav"
+            voice_key = item.get("voice", "primary")
+            ref_wav, ref_text, ref_sec = voices.get(voice_key, voices["primary"])
             out_mp3 = CORPUS_DIR / f"{item['id']}.mp3"
-            print(f"[{idx}/{len(pending)}] {item['id']} -> {f5_text}")
-            tts.infer(
-                ref_file=str(ref_wav),
-                ref_text=ref_text,
-                gen_text=f5_text,
-                nfe_step=32,
-                speed=0.95,
-                remove_silence=True,
-                file_wave=str(tmp_wav),
-                seed=42,
+            metrics, ok = synthesize_with_qa(
+                tts,
+                ref_wav,
+                ref_text,
+                ref_sec,
+                f5_text,
+                out_mp3,
+                tmp_path,
+                item["id"],
             )
-            wav_to_mp3(tmp_wav, out_mp3)
+            if ok:
+                passed_count += 1
+            else:
+                failed_ids.append(item["id"])
+            print(
+                f"[{idx}/{len(pending)}] ({voice_key}) {item['id']} "
+                f"dur={metrics['dur']:.2f}s voiced={metrics['voiced_sec']:.2f}s qa={ok} -> {f5_text}"
+            )
 
-    print(f"Completados {len(pending)} clips en {CORPUS_DIR}")
+    print(
+        f"Completados {len(pending)} clips en {CORPUS_DIR} | "
+        f"QA OK: {passed_count}/{len(pending)}"
+        + (f" | Alertas: {', '.join(failed_ids)}" if failed_ids else "")
+    )
 
 
 if __name__ == "__main__":

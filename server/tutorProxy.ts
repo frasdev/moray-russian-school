@@ -159,11 +159,24 @@ export async function handleTutorRequest(
       }),
     });
 
-    const json = (await response.json()) as {
+    let json: {
       content?: Array<{ type?: string; text?: string }>;
       error?: { message?: string };
       model?: string;
     };
+    try {
+      json = (await response.json()) as typeof json;
+    } catch {
+      const errStatus = !response.ok && response.status ? response.status : 502;
+      return {
+        status: errStatus,
+        body: {
+          ok: false,
+          code: 'upstream_invalid_json',
+          message: `Error ${errStatus}: el servicio MiniMax devolvió una respuesta no válida.`,
+        },
+      };
+    }
 
     if (!response.ok) {
       return {

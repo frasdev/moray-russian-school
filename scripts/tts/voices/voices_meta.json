@@ -4,7 +4,7 @@
     "author": "namikiri",
     "source": "https://tatoeba.org/en/sentences/show/2335296",
     "audio_url": "https://tatoeba.org/en/audio/download/127887",
-    "license": "CC BY 2.0 FR",
+    "license": "CC BY-NC 4.0",
     "ref_text_raw": "Большинство программистов ненавидят отладку: делать ошибки гораздо веселее, чем отлаживать их.",
     "ref_text_f5": "Большинств+о программ+истов ненав+идят отл+адку: д+елать ош+ибки гор+аздо весел+ее, чем отл+аживать их."
   },
@@ -13,8 +13,26 @@
     "author": "retr0ra1n",
     "source": "https://tatoeba.org/en/sentences/show/13350033",
     "audio_url": "https://tatoeba.org/en/audio/download/1278956",
-    "license": "CC BY 2.0 FR",
+    "license": "CC0 1.0",
     "ref_text_raw": "Не выходите в такую жару без головного убора.",
     "ref_text_f5": "Не вых+одите в так+ую жар+у без головн+ого уб+ора."
+  },
+  "female_studio": {
+    "file": "ref_v2_albus865.wav",
+    "author": "albus865",
+    "source": "https://librivox.org/poemi-alexander-pushkin/",
+    "audio_url": "https://www.archive.org/download/poemi_1111_librivox/poemi_05_pushkin_64kb.mp3",
+    "license": "Public Domain",
+    "ref_text_raw": "К нему́ волше́бница яви́лась, Ве́щая: «Зна́ешь ли меня́? Ступа́й за мной»",
+    "ref_text_f5": "К нем+у волш+ебница яв+илась, В+ещая: «Зн+аешь ли мен+я? Ступ+ай за мной»"
+  },
+  "male_studio": {
+    "file": "ref_v3_create.wav",
+    "author": "Create",
+    "source": "https://librivox.org/poemi-alexander-pushkin/",
+    "audio_url": "https://www.archive.org/download/poemi_1111_librivox/poemi_06_pushkin_64kb.mp3",
+    "license": "Public Domain",
+    "ref_text_raw": "Уж кня́зь гото́в, уж он верхо́м, Уж он лети́т живо́й и здра́вый Че́рез поля́, че́рез дубра́вы.",
+    "ref_text_f5": "Уж кн+язь гот+ов, уж он верх+ом, Уж он лет+ит жив+ой и здр+авый Ч+ерез пол+я, ч+ерез дубр+авы."
   }
 }

@@ -32,6 +32,9 @@ export interface CyrillicDrillItem {
   word: string;
   ipa: string;
   promptEs: string;
+  requiredGroupIds: Array<CyrillicGroup['id']>;
+  soundHintEs: string;
+  contextClueEs: string;
   options: string[];
   correctIndex: number;
   feedbackEs: string;
@@ -206,4 +209,97 @@ export interface UserSettings {
   dailyNewLimit: number;
   desiredRetention: number;
   phase0Completed: boolean;
+  visitedCyrillicGroups?: Array<CyrillicGroup['id']>;
+  showPhonetics?: boolean;
+}
+
+export type ConversationVoice = 'female_studio' | 'male_studio';
+
+export interface ConversationDialogueLine {
+  id: string;
+  speaker: ConversationVoice;
+  speakerName: string;
+  textRu: string;
+  pronEs: string;
+  translationEs: string;
+  noteEs?: string;
+  audioUrl: string;
+}
+
+export interface ConversationChunk {
+  id: string;
+  voice: ConversationVoice;
+  textRu: string;
+  pronEs: string;
+  meaningEs: string;
+  usageEs: string;
+  audioUrl: string;
+}
+
+export interface BuilderTile {
+  textRu: string;
+  pronEs: string;
+  glossEs: string;
+}
+
+export interface BuilderChallenge {
+  id: string;
+  voice: ConversationVoice;
+  promptEs: string;
+  targetRu: string;
+  pronEs: string;
+  correctTiles: BuilderTile[];
+  distractorTiles: BuilderTile[];
+  tipEs: string;
+  audioUrl: string;
+}
+
+export interface ListenRespondTurn {
+  id: string;
+  promptAudioId: string;
+  promptSpeaker: ConversationVoice;
+  promptRu: string;
+  promptPronEs: string;
+  promptEs: string;
+  promptAudioUrl: string;
+  modelReplyAudioId: string;
+  modelReplySpeaker: ConversationVoice;
+  modelReplyRu: string;
+  modelReplyPronEs: string;
+  modelReplyEs: string;
+  modelReplyAudioUrl: string;
+  hintEs: string;
+}
+
+export interface ConversationUnit {
+  id: string;
+  order: number;
+  titleEs: string;
+  subtitleEs: string;
+  goalEs: string;
+  dialogue: ConversationDialogueLine[];
+  chunks: ConversationChunk[];
+  builderChallenges: BuilderChallenge[];
+  listenRespond: ListenRespondTurn[];
+}
+
+export interface CombinatorEnding {
+  id: string;
+  endingRu: string;
+  endingPronEs: string;
+  endingEs: string;
+  fullId: string;
+  voice: ConversationVoice;
+  fullTextRu: string;
+  fullPronEs: string;
+  fullTranslationEs: string;
+  audioUrl: string;
+}
+
+export interface CombinatorStem {
+  id: string;
+  textRu: string;
+  pronEs: string;
+  meaningEs: string;
+  endings: CombinatorEnding[];
 }

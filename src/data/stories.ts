@@ -8,7 +8,7 @@ export const STORIES: Story[] = [
     caseFocus: 'Nominativo + cópula cero + falsos amigos visuales',
     titleRu: 'У́тро в го́роде',
     titleEs: 'Mañana en la ciudad',
-    wordCount: 33,
+    wordCount: 18,
     targetNoteEs:
       'Primer texto con palabras transparentes, falsos amigos cirílicos (В, Н, Р, С, У, Х) y presente sin verbo "ser".',
     sentences: [
@@ -87,7 +87,7 @@ export const STORIES: Story[] = [
     caseFocus: 'Caso Preposicional / Locativo (в / на / о)',
     titleRu: 'Где мы живём?',
     titleEs: '¿Dónde vivimos?',
-    wordCount: 41,
+    wordCount: 30,
     targetNoteEs:
       'Ubicación estática con terminación regular en -е, más el primer falso amigo semántico (магази́н = tienda).',
     sentences: [
@@ -187,7 +187,7 @@ export const STORIES: Story[] = [
     caseFocus: 'Acusativo inanimado + primer orden OVS',
     titleRu: 'Но́вая кни́га и журна́л',
     titleEs: 'Un libro nuevo y una revista',
-    wordCount: 40,
+    wordCount: 23,
     targetNoteEs:
       'Contrasta sujeto y objeto directo sin depender de la posición, introduciendo el par чита́ть / прочита́ть.',
     sentences: [
@@ -272,7 +272,7 @@ export const STORIES: Story[] = [
     caseFocus: 'Genitivo (у меня́ нет, posesión, из) + Instrumental básico',
     titleRu: 'Ко́фе с молоко́м и фами́лия врача́',
     titleEs: 'Café con leche y el apellido del médico',
-    wordCount: 44,
+    wordCount: 18,
     targetNoteEs:
       'Combina Genitivo de posesión/ausencia con el Instrumental con с (с молоко́м) y el falso amigo фами́лия.',
     sentences: [
@@ -344,7 +344,7 @@ export const STORIES: Story[] = [
     caseFocus: 'Dativo experimentante + Imperativo negativo correcto + DOM animado',
     titleRu: 'Хо́лодно в о́фисе',
     titleEs: 'Frío en la oficina',
-    wordCount: 44,
+    wordCount: 27,
     targetNoteEs:
       'Construcciones en Dativo (мне хо́лодно, мне ну́жно), prohibición con imperfectivo (Не открыва́й!) y primer objeto directo animado (ви́жу бра́та).',
     sentences: [

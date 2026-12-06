@@ -29,7 +29,7 @@ export const CASE_REFERENCE_ROWS: CaseReferenceRow[] = [
     questionEs: '¿De quién / De qué / Sin qué? (кого́? чего́?)',
     functionEs: 'Posesión/existencia negada (у меня́ нет + Gen.), origen (из), cantidades (2–4).',
     sgExampleRu: 'У меня́ нет вре́мени. Э́то кни́га бра́та.',
-    plNoteEs: 'En plural alterna -ов / -ев / -ей / terminación cero (много книг, пять друзе́й).',
+    plNoteEs: 'En plural alterna -ов / -ев / -ей / terminación cero (мно́го книг, пять друзе́й).',
   },
   {
     caseName: '5. Instrumental (Твори́тельный)',

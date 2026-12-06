@@ -6,6 +6,7 @@ export type AppSection = 'today' | 'phase0' | 'reader' | 'srs' | 'pi' | 'metrics
 interface TodayDashboardProps {
   settings: UserSettings;
   dueCount: number;
+  newAvailableCount: number;
   todayMinutes: number;
   onChangePace: (pace: PaceMode) => Promise<void>;
   onNavigate: (section: AppSection) => void;
@@ -16,6 +17,7 @@ interface TodayDashboardProps {
 export function TodayDashboard({
   settings,
   dueCount,
+  newAvailableCount,
   todayMinutes,
   onChangePace,
   onNavigate,
@@ -29,7 +31,12 @@ export function TodayDashboard({
       title: '1. Recuperación contextual FSRS',
       minutes: is15m ? '5 min' : '8 min',
       strand: 'language_focused' as StrandType,
-      badge: `${dueCount} pendientes`,
+      badge:
+        dueCount > 0
+          ? `${dueCount} repasos · ${newAvailableCount} nuevas`
+          : newAvailableCount > 0
+            ? `${newAvailableCount} nuevas hoy`
+            : 'Al día',
       desc: 'Cloze morfológico, aspecto y frases minadas. Tope diario de nuevas para evitar deuda.',
       actionLabel: 'Abrir cola FSRS',
       target: 'srs' as AppSection,
@@ -69,7 +76,7 @@ export function TodayDashboard({
   ];
 
   return (
-    <section aria-labelledby="today-heading" className="card">
+    <section aria-labelledby="today-heading" className="view-stack">
       <div className="row-between">
         <div>
           <h1 id="today-heading">Plan de estudio hoy · Nivel inicial (0 → A1)</h1>
@@ -81,14 +88,16 @@ export function TodayDashboard({
         <div className="row-wrap" role="group" aria-label="Duración diaria objetivo">
           <button
             type="button"
-            className={`btn btn-compact ${is15m ? 'btn-active' : ''}`}
+            aria-pressed={is15m}
+            className={`btn btn-compact btn-choice ${is15m ? 'is-selected' : ''}`}
             onClick={() => void onChangePace('15m')}
           >
             Sesión 15 min
           </button>
           <button
             type="button"
-            className={`btn btn-compact ${!is15m ? 'btn-active' : ''}`}
+            aria-pressed={!is15m}
+            className={`btn btn-compact btn-choice ${!is15m ? 'is-selected' : ''}`}
             onClick={() => void onChangePace('30m')}
           >
             Sesión 30 min
@@ -107,18 +116,19 @@ export function TodayDashboard({
 
       <div className="grid-2">
         {blocks.map((block) => (
-          <article className="card-subtle" key={block.title}>
+          <article className="surface-card chunk-card" key={block.title}>
             <div className="row-between">
               <h2>{block.title}</h2>
               <span className="badge">{block.minutes}</span>
             </div>
             <p className="muted">{block.desc}</p>
-            <div className="row-between">
+            <div className="chunk-card-footer row-between">
               <span className="badge">{block.badge}</span>
               <div className="row-wrap">
                 <button
                   type="button"
                   className="btn btn-compact"
+                  aria-label={`+5 min en ${block.title}`}
                   onClick={() => void onLogQuickStrand(block.strand, 5, block.title)}
                 >
                   +5 min
@@ -142,38 +152,37 @@ export function TodayDashboard({
         ))}
       </div>
 
-      <section aria-labelledby="voice-preview-heading" className="card-subtle">
-        <div className="row-between">
-          <div>
-            <h2 id="voice-preview-heading">Prueba de voz local · F5-TTS-Russian (3 muestras)</h2>
-            <p className="muted">
-              Generadas en tu RTX 4060 Ti con marca explícita de acento (<code>+</code>) antes de generar el resto del corpus. Escúchalas y dime si te convence la pronunciación.
-            </p>
-          </div>
-          <span className="badge badge-ok">Local GPU</span>
-        </div>
+      <details className="disclosure" aria-labelledby="voice-preview-heading">
+        <summary id="voice-preview-heading">
+          Prueba de voz local · F5-TTS-Russian (199 clips y 3 muestras) · Local GPU
+        </summary>
+        <div className="stack mt-sm">
+          <p className="muted">
+            Voces de referencia locales en tu RTX 4060 Ti con marca explícita de acento (<code>+</code>). Todo el corpus (199 clips y 3 muestras) está pregenerado en caché local.
+          </p>
 
-        <div className="stack">
-          {F5_VOICE_SAMPLES.map((sample) => (
-            <div className="card" key={sample.id}>
-              <div className="row-between">
-                <h3>{sample.label}</h3>
-                <span className="badge">{sample.id}</span>
+          <div className="stack">
+            {F5_VOICE_SAMPLES.map((sample) => (
+              <div className="surface-card" key={sample.id}>
+                <div className="row-between">
+                  <h3>{sample.label}</h3>
+                  <span className="badge">{sample.id}</span>
+                </div>
+                <p className="ru-display" lang="ru">{sample.textRu}</p>
+                <p className="muted">
+                  <strong>Traducción:</strong> {sample.translationEs} · <strong>Foco:</strong> {sample.focusEs}
+                </p>
+                <p className="muted">
+                  <strong>Entrada F5-TTS:</strong> <code lang="ru">{sample.f5StressText}</code>
+                </p>
+                <audio controls preload="none" src={sample.audioUrl}>
+                  Tu navegador no soporta audio HTML5.
+                </audio>
               </div>
-              <p className="ru-display" lang="ru">{sample.textRu}</p>
-              <p className="muted">
-                <strong>Traducción:</strong> {sample.translationEs} · <strong>Foco:</strong> {sample.focusEs}
-              </p>
-              <p className="muted">
-                <strong>Entrada F5-TTS:</strong> <code lang="ru">{sample.f5StressText}</code>
-              </p>
-              <audio controls preload="none" src={sample.audioUrl}>
-                Tu navegador no soporta audio HTML5.
-              </audio>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </section>
+      </details>
     </section>
   );
 }

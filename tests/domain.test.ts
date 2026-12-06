@@ -1,10 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Rating, State } from 'ts-fsrs';
+import {
+  CONVERSATION_COMBINATOR,
+  CONVERSATION_UNITS,
+  PRONUNCIATION_GUIDE_ES,
+} from '../src/data/conversations';
+import {
+  getPronunciationHealth,
+  resolveSafeTargetAudioPath,
+  validatePronunciationPayload,
+} from '../server/pronunciationProxy';
 import {
   computeCoverage,
   formatWordForMode,
   stripStress,
   toF5TtsStress,
+  toLocalDateKey,
 } from '../src/lib/text';
 import {
   applyCardReview,
@@ -22,6 +35,15 @@ import {
   handleTutorRequest,
   validateTutorPayload,
 } from '../server/tutorProxy';
+import {
+  CYRILLIC_GROUPS,
+  CYRILLIC_RECOGNITION_DRILL,
+  CYRILLIC_WORD_AUDIO_MAP,
+} from '../src/data/cyrillic';
+import { HVPT_TRIALS } from '../src/data/hvpt';
+import { PI_DRILLS } from '../src/data/piDrills';
+import { SRS_SEED_CARDS } from '../src/data/srsSeeds';
+import { STORIES } from '../src/data/stories';
 import type { SrsCardSeed, StoryToken } from '../src/types';
 
 describe('text utilities & F5-TTS stress conversion', () => {
@@ -86,6 +108,15 @@ describe('text utilities & F5-TTS stress conversion', () => {
     expect(coverage.knownCount).toBe(2);
     expect(coverage.learningCount).toBe(1);
     expect(coverage.coveragePct).toBe(67);
+  });
+
+  it('formats local calendar dates across midnight boundaries via toLocalDateKey', () => {
+    const beforeMidnight = new Date(2026, 11, 1, 23, 59, 0);
+    const afterMidnight = new Date(2026, 11, 2, 0, 1, 0);
+    expect(toLocalDateKey(beforeMidnight)).toBe('2026-12-01');
+    expect(toLocalDateKey(afterMidnight)).toBe('2026-12-02');
+    expect(toLocalDateKey(afterMidnight.toISOString())).toBe('2026-12-02');
+    expect(toLocalDateKey('not-a-date')).toBe('');
   });
 });
 
@@ -243,6 +274,72 @@ describe('Real SLA metrics & backup validation', () => {
         }),
       ),
     ).toThrow(/Tarjeta SRS inválida/);
+
+    expect(() =>
+      parseAndValidateBackup(
+        JSON.stringify({
+          version: 1,
+          exportedAt: '2026-12-01T00:00:00Z',
+          settings: { pace: '15m', visitedCyrillicGroups: ['invalid_group'] },
+          lemmaStates: [],
+          srsCards: [],
+          revlogs: [],
+          piResults: [],
+          hvptResults: [],
+          strandLogs: [],
+          fluencyResults: [],
+        }),
+      ),
+    ).toThrow(/Bloques de cirílico/);
+
+    expect(() =>
+      parseAndValidateBackup(
+        JSON.stringify({
+          version: 1,
+          exportedAt: '2026-12-01T00:00:00Z',
+          settings: { pace: '15m', showPhonetics: 'yes' },
+          lemmaStates: [],
+          srsCards: [],
+          revlogs: [],
+          piResults: [],
+          hvptResults: [],
+          strandLogs: [],
+          fluencyResults: [],
+        }),
+      ),
+    ).toThrow(/pronunciación fácil/);
+
+    const withPhonetics = parseAndValidateBackup(
+      JSON.stringify({
+        version: 1,
+        exportedAt: '2026-12-01T00:00:00Z',
+        settings: { pace: '15m', showPhonetics: false },
+        lemmaStates: [],
+        srsCards: [],
+        revlogs: [],
+        piResults: [],
+        hvptResults: [],
+        strandLogs: [],
+        fluencyResults: [],
+      }),
+    );
+    expect(withPhonetics.settings.showPhonetics).toBe(false);
+
+    const legacyBackup = parseAndValidateBackup(
+      JSON.stringify({
+        version: 1,
+        exportedAt: '2026-12-01T00:00:00Z',
+        settings: { pace: '15m' },
+        lemmaStates: [],
+        srsCards: [],
+        revlogs: [],
+        piResults: [],
+        hvptResults: [],
+        strandLogs: [],
+        fluencyResults: [],
+      }),
+    );
+    expect(legacyBackup.version).toBe(1);
   });
 });
 
@@ -289,5 +386,203 @@ describe('MiniMax local tutor proxy', () => {
     expect(res.body.ok).toBe(true);
     expect(res.body.reply).toContain('Я чита́л кни́гу');
     expect(res.body.reply).not.toContain('internal chain');
+  });
+
+  it('handles non-JSON HTML 502 upstream responses gracefully without crashing', async () => {
+    const mockHtml502Fetch: typeof fetch = async () =>
+      new Response('<html><body><h1>502 Bad Gateway</h1></body></html>', {
+        status: 502,
+        headers: { 'Content-Type': 'text/html' },
+      });
+
+    const res = await handleTutorRequest(
+      { userInput: 'Привет!' },
+      { MINIMAX_API_KEY: 'test-key' },
+      mockHtml502Fetch,
+    );
+
+    expect(res.status).toBe(502);
+    expect(res.body.ok).toBe(false);
+    expect(res.body.code).toBe('upstream_invalid_json');
+    expect(String(res.body.message)).toContain('502');
+  });
+});
+
+describe('Local pronunciation evaluator proxy', () => {
+  it('resolves only safe /audio/* paths strictly inside public/audio', () => {
+    const publicAudioRoot = path.resolve('public', 'audio');
+    const okPath = resolveSafeTargetAudioPath('/audio/corpus/story-01-s1.mp3', publicAudioRoot);
+    expect(okPath).toBe(path.join(publicAudioRoot, 'corpus', 'story-01-s1.mp3'));
+
+    expect(resolveSafeTargetAudioPath('/audio/../../etc/passwd.mp3', publicAudioRoot)).toBeNull();
+    expect(resolveSafeTargetAudioPath('C:\\Windows\\system32\\test.wav', publicAudioRoot)).toBeNull();
+    expect(resolveSafeTargetAudioPath('/etc/passwd', publicAudioRoot)).toBeNull();
+    expect(resolveSafeTargetAudioPath('/audio/corpus/script.exe', publicAudioRoot)).toBeNull();
+    expect(resolveSafeTargetAudioPath('https://evil.example/a.mp3', publicAudioRoot)).toBeNull();
+  });
+
+  it('validates pronunciation payload fields and enforces 6 MB decoded audio limit', () => {
+    const missing = validatePronunciationPayload({});
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.status).toBe(400);
+
+    const noTargetText = validatePronunciationPayload({
+      audioBase64: Buffer.from('abc').toString('base64'),
+      targetTextRu: '   ',
+    });
+    expect(noTargetText.ok).toBe(false);
+    if (!noTargetText.ok) expect(noTargetText.status).toBe(400);
+
+    const oversized = validatePronunciationPayload({
+      audioBase64: Buffer.alloc(6 * 1024 * 1024 + 1).toString('base64'),
+      targetTextRu: 'Приве́т',
+    });
+    expect(oversized.ok).toBe(false);
+    if (!oversized.ok) expect(oversized.status).toBe(413);
+
+    const valid = validatePronunciationPayload({
+      audioBase64: `data:audio/webm;base64,${Buffer.from('webm-data').toString('base64')}`,
+      mimeType: 'audio/webm',
+      targetTextRu: 'Приве́т',
+      targetAudioUrl: '/audio/corpus/cyr-mama.mp3',
+    });
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.data.ext).toBe('.webm');
+      expect(valid.data.audioBuffer.toString()).toBe('webm-data');
+    }
+  });
+
+  it('returns structured health metadata for the local pronunciation endpoint', () => {
+    const health = getPronunciationHealth({ ffmpegAvailable: true });
+    expect(health.ok).toBe(true);
+    expect(typeof health.ready).toBe('boolean');
+    expect(typeof health.loading).toBe('boolean');
+    expect(typeof health.pythonAvailable).toBe('boolean');
+    expect(health.ffmpegAvailable).toBe(true);
+    expect(typeof health.modelCached).toBe('boolean');
+    expect(health.messageEs.length).toBeGreaterThan(0);
+  });
+
+  it('handles Windows drive-letter casing in resolveSafeTargetAudioPath and rejects oversized base64 pre-decode', () => {
+    const publicAudioRoot = path.resolve('public', 'audio');
+    if (process.platform === 'win32') {
+      const toggledDriveRoot =
+        publicAudioRoot[0] === publicAudioRoot[0].toUpperCase()
+          ? publicAudioRoot[0].toLowerCase() + publicAudioRoot.slice(1)
+          : publicAudioRoot[0].toUpperCase() + publicAudioRoot.slice(1);
+      const res = resolveSafeTargetAudioPath('/audio/corpus/conv-u1-d1.mp3', toggledDriveRoot);
+      expect(res?.toLowerCase()).toBe(path.join(publicAudioRoot, 'corpus', 'conv-u1-d1.mp3').toLowerCase());
+    }
+
+    const hugeFakeBase64 = 'A'.repeat(8 * 1024 * 1024 + 100);
+    const rejected = validatePronunciationPayload({
+      audioBase64: hugeFakeBase64,
+      targetTextRu: 'Приве́т',
+    });
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) expect(rejected.status).toBe(413);
+  });
+});
+
+describe('Conversational curriculum integrity & 108 audio MP3s', () => {
+  it('contains 4 units, 20 combinator phrases, 108 unique audio clips present on disk, and clean Cyrillic', () => {
+    expect(PRONUNCIATION_GUIDE_ES).toHaveLength(8);
+    expect(CONVERSATION_UNITS).toHaveLength(4);
+    expect(CONVERSATION_COMBINATOR).toHaveLength(5);
+
+    const seenAudioUrls = new Set<string>();
+    const russianTexts: string[] = [];
+
+    for (const unit of CONVERSATION_UNITS) {
+      for (const line of unit.dialogue) {
+        seenAudioUrls.add(line.audioUrl);
+        russianTexts.push(line.textRu);
+      }
+      for (const chunk of unit.chunks) {
+        seenAudioUrls.add(chunk.audioUrl);
+        russianTexts.push(chunk.textRu);
+      }
+      for (const b of unit.builderChallenges) {
+        seenAudioUrls.add(b.audioUrl);
+        russianTexts.push(b.targetRu, b.tipEs);
+        expect(b.correctTiles.map((t) => t.textRu).join(' ')).toBe(b.targetRu);
+      }
+      for (const lr of unit.listenRespond) {
+        seenAudioUrls.add(lr.promptAudioUrl);
+        seenAudioUrls.add(lr.modelReplyAudioUrl);
+        expect(lr.promptSpeaker).not.toBe(lr.modelReplySpeaker);
+        russianTexts.push(lr.promptRu, lr.modelReplyRu);
+      }
+    }
+
+    let combinatorCount = 0;
+    for (const stem of CONVERSATION_COMBINATOR) {
+      for (const ending of stem.endings) {
+        combinatorCount += 1;
+        seenAudioUrls.add(ending.audioUrl);
+        russianTexts.push(ending.fullTextRu);
+      }
+    }
+
+    expect(combinatorCount).toBe(20);
+    expect(seenAudioUrls.size).toBe(108);
+
+    for (const text of russianTexts) {
+      expect(text).not.toMatch(/[ёЁ]\u0301/);
+      expect(text).not.toMatch(/[а-яА-ЯёЁ][áéíóúÁÉÍÓÚ]/);
+    }
+
+    for (const url of seenAudioUrls) {
+      expect(url).toMatch(/^\/audio\/corpus\/conv-[a-z0-9-]+\.mp3$/);
+      const diskPath = path.join(process.cwd(), 'public', url.slice(1));
+      expect(fs.existsSync(diskPath), `Missing MP3 on disk: ${diskPath}`).toBe(true);
+    }
+  });
+});
+
+describe('Cyrillic local audio coverage', () => {
+  it('maps every Cyrillic example and drill word to an /audio/corpus/*.mp3 clip with prerequisites and hints', () => {
+    const validGroupIds = new Set(CYRILLIC_GROUPS.map((g) => g.id));
+    for (const group of CYRILLIC_GROUPS) {
+      for (const letter of group.letters) {
+        for (const example of letter.examples) {
+          expect(CYRILLIC_WORD_AUDIO_MAP[example.word], `Missing audio for ${example.word}`).toMatch(
+            /^\/audio\/corpus\/[a-z0-9-]+\.mp3$/,
+          );
+        }
+      }
+    }
+    for (const drill of CYRILLIC_RECOGNITION_DRILL) {
+      expect(CYRILLIC_WORD_AUDIO_MAP[drill.word], `Missing drill audio for ${drill.word}`).toMatch(
+        /^\/audio\/corpus\/[a-z0-9-]+\.mp3$/,
+      );
+      expect(drill.requiredGroupIds.length).toBeGreaterThan(0);
+      for (const gid of drill.requiredGroupIds) {
+        expect(validGroupIds.has(gid), `Unknown requiredGroupId ${gid} in ${drill.id}`).toBe(true);
+      }
+      expect(drill.soundHintEs.trim().length).toBeGreaterThan(0);
+      expect(drill.contextClueEs.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps story wordCount aligned with Russian words and audioUrls valid across datasets', () => {
+    for (const story of STORIES) {
+      const actualWords = story.sentences.reduce(
+        (sum, s) => sum + s.textRu.split(/\s+/).filter((w) => /[а-яА-ЯёЁ]/.test(w)).length,
+        0,
+      );
+      expect(story.wordCount, `Word count mismatch for ${story.id}`).toBe(actualWords);
+      for (const s of story.sentences) {
+        expect(s.audioUrl).toMatch(/^\/audio\/corpus\/[a-z0-9-]+\.mp3$/);
+      }
+    }
+
+    const seedListen1 = SRS_SEED_CARDS.find((c) => c.id === 'seed-listen-1');
+    expect(seedListen1?.audioUrl).toBe('/audio/corpus/seed-listen-1.mp3');
+
+    for (const item of [...HVPT_TRIALS, ...PI_DRILLS, ...SRS_SEED_CARDS]) {
+      expect(item.audioUrl).toMatch(/^\/audio\/(corpus|samples)\/[a-z0-9-]+\.mp3$/);
+    }
   });
 });

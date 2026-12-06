@@ -116,7 +116,7 @@ export const SRS_SEED_CARDS: SrsCardSeed[] = [
     answerRu: 'Мой брат купи́л э́ту кни́гу.',
     translationEs: 'Mi hermano compró este libro (enfoque en "este libro").',
     explanationEs: 'Э́ту кни́гу está en Acusativo: es el objeto aunque vaya al inicio.',
-    audioUrl: '/audio/samples/sample-03-ovs.mp3',
+    audioUrl: '/audio/corpus/seed-listen-1.mp3',
   },
   {
     id: 'seed-listen-2',
