@@ -1105,5 +1105,449 @@
     "text_ru": "Мо́жно спроси́ть?",
     "f5_text": "М+ожно спрос+ить?",
     "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-01",
+    "text_ru": "меня́.",
+    "f5_text": "мен+я.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-02",
+    "text_ru": "зову́т.",
+    "f5_text": "зов+ут.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-03",
+    "text_ru": "А́нна.",
+    "f5_text": "+Анна.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-04",
+    "text_ru": "Как тебя́ зову́т?",
+    "f5_text": "Как теб+я зов+ут?",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-05",
+    "text_ru": "Я А́нна.",
+    "f5_text": "Я +Анна.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-06",
+    "text_ru": "До свида́ния!",
+    "f5_text": "До свид+ания!",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-07",
+    "text_ru": "как.",
+    "f5_text": "как.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-08",
+    "text_ru": "дела́?",
+    "f5_text": "дел+а?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-09",
+    "text_ru": "Как ва́ши дела́?",
+    "f5_text": "Как в+аши дел+а?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-10",
+    "text_ru": "Отку́да ты?",
+    "f5_text": "Отк+уда ты?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-11",
+    "text_ru": "Я.",
+    "f5_text": "Я.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-12",
+    "text_ru": "из.",
+    "f5_text": "из.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-13",
+    "text_ru": "Испа́нии.",
+    "f5_text": "Исп+ании.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-14",
+    "text_ru": "Я в Испа́нии.",
+    "f5_text": "Я в Исп+ании.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-15",
+    "text_ru": "Отку́да я?",
+    "f5_text": "Отк+уда я?",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-16",
+    "text_ru": "Пока́.",
+    "f5_text": "Пок+а.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-17",
+    "text_ru": "до.",
+    "f5_text": "до.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-18",
+    "text_ru": "встре́чи!",
+    "f5_text": "встр+ечи!",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-19",
+    "text_ru": "До свида́ния!",
+    "f5_text": "До свид+ания!",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-20",
+    "text_ru": "Счастли́во!",
+    "f5_text": "Счастл+иво!",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-21",
+    "text_ru": "Прости́те.",
+    "f5_text": "Прост+ите.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-22",
+    "text_ru": "что.",
+    "f5_text": "что.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-23",
+    "text_ru": "э́то?",
+    "f5_text": "+это?",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-24",
+    "text_ru": "Кто э́то?",
+    "f5_text": "Кто +это?",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-25",
+    "text_ru": "Где э́то?",
+    "f5_text": "Где +это?",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-26",
+    "text_ru": "Ско́лько.",
+    "f5_text": "Ск+олько.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-27",
+    "text_ru": "сто́ит.",
+    "f5_text": "ст+оит.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-28",
+    "text_ru": "биле́т?",
+    "f5_text": "бил+ет?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-29",
+    "text_ru": "Что сто́ит биле́т?",
+    "f5_text": "Что ст+оит бил+ет?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-30",
+    "text_ru": "Где биле́т?",
+    "f5_text": "Где бил+ет?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-31",
+    "text_ru": "Повтори́те.",
+    "f5_text": "Повтор+ите.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-32",
+    "text_ru": "пожа́луйста.",
+    "f5_text": "пож+алуйста.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-33",
+    "text_ru": "ме́дленнее.",
+    "f5_text": "м+едленнее.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-34",
+    "text_ru": "Говори́те ме́дленнее.",
+    "f5_text": "Говор+ите м+едленнее.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-35",
+    "text_ru": "Повтори́те бы́стро!",
+    "f5_text": "Повтор+ите б+ыстро!",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-36",
+    "text_ru": "сказа́ть.",
+    "f5_text": "сказ+ать.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-37",
+    "text_ru": "ко́фе.",
+    "f5_text": "к+офе.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-38",
+    "text_ru": "по-ру́сски?",
+    "f5_text": "по-р+усски?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-39",
+    "text_ru": "Что зна́чит ко́фе?",
+    "f5_text": "Что зн+ачит к+офе?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-40",
+    "text_ru": "Как вы говори́те по-ру́сски?",
+    "f5_text": "Как вы говор+ите по-р+усски?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-41",
+    "text_ru": "живу́.",
+    "f5_text": "жив+у.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-42",
+    "text_ru": "в.",
+    "f5_text": "в.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-43",
+    "text_ru": "Мадри́де.",
+    "f5_text": "Мадр+иде.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-44",
+    "text_ru": "Я из Мадри́да.",
+    "f5_text": "Я из Мадр+ида.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-45",
+    "text_ru": "Я живу́ в о́фисе.",
+    "f5_text": "Я жив+у в +офисе.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-46",
+    "text_ru": "Я.",
+    "f5_text": "Я.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-47",
+    "text_ru": "из.",
+    "f5_text": "из.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-48",
+    "text_ru": "Испа́нии.",
+    "f5_text": "Исп+ании.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-49",
+    "text_ru": "Я в Испа́нии.",
+    "f5_text": "Я в Исп+ании.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-50",
+    "text_ru": "Я живу́ в Испа́нии.",
+    "f5_text": "Я жив+у в Исп+ании.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-51",
+    "text_ru": "Мне.",
+    "f5_text": "Мне.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-52",
+    "text_ru": "нра́вится.",
+    "f5_text": "нр+авится.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-53",
+    "text_ru": "му́зыка.",
+    "f5_text": "м+узыка.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-54",
+    "text_ru": "Мне нра́вятся му́зыка.",
+    "f5_text": "Мне нр+авятся м+узыка.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-55",
+    "text_ru": "Я нра́вю му́зыку.",
+    "f5_text": "Я нр+авю м+узыку.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-56",
+    "text_ru": "У́тром.",
+    "f5_text": "+Утром.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-57",
+    "text_ru": "пью.",
+    "f5_text": "пью.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-58",
+    "text_ru": "Ве́чером я чита́ю кни́гу.",
+    "f5_text": "В+ечером я чит+аю кн+игу.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-59",
+    "text_ru": "Я пью ко́фе у́тром.",
+    "f5_text": "Я пью к+офе +утром.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-60",
+    "text_ru": "Мо́жно.",
+    "f5_text": "М+ожно.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-61",
+    "text_ru": "ко́фе.",
+    "f5_text": "к+офе.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-62",
+    "text_ru": "Ко́фе, пожа́луйста!",
+    "f5_text": "К+офе, пож+алуйста!",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-63",
+    "text_ru": "хочу́.",
+    "f5_text": "хоч+у.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-64",
+    "text_ru": "чай.",
+    "f5_text": "чай.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-65",
+    "text_ru": "Я хочу́ ча́ем.",
+    "f5_text": "Я хоч+у ч+аем.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-66",
+    "text_ru": "Мо́жно чай?",
+    "f5_text": "М+ожно чай?",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-67",
+    "text_ru": "Спаси́бо.",
+    "f5_text": "Спас+ибо.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-68",
+    "text_ru": "всё.",
+    "f5_text": "всё.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-69",
+    "text_ru": "Пожа́луйста, спаси́бо!",
+    "f5_text": "Пож+алуйста, спас+ибо!",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-70",
+    "text_ru": "Не́ за что, спаси́бо.",
+    "f5_text": "Н+е за что, спас+ибо.",
+    "voice": "female_studio"
+  },
+  {
+    "id": "conv-tile-71",
+    "text_ru": "Отли́чно.",
+    "f5_text": "Отл+ично.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-72",
+    "text_ru": "договори́лись.",
+    "f5_text": "договор+ились.",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-73",
+    "text_ru": "Коне́чно, договори́лись!",
+    "f5_text": "Кон+ечно, договор+ились!",
+    "voice": "male_studio"
+  },
+  {
+    "id": "conv-tile-74",
+    "text_ru": "Жаль, до свида́ния!",
+    "f5_text": "Жаль, до свид+ания!",
+    "voice": "male_studio"
   }
 ]

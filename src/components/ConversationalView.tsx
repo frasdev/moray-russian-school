@@ -194,7 +194,9 @@ export function ConversationalView({
     setPlayingDialogueSeq(false);
     setActiveDialogueTurnId(null);
     const res = await playRussianClip(url, textRu, rate);
-    if (res.noteEs) setAudioNote(res.noteEs);
+    // Solo los avisos reales (fallback/no disponible) abren el .notice: evita CLS en cada clic.
+    if (res.source === 'cached_f5_tts' || res.source === 'aborted') setAudioNote(null);
+    else if (res.noteEs) setAudioNote(res.noteEs);
   };
 
   const handlePlayFullDialogue = async () => {
@@ -746,7 +748,7 @@ export function ConversationalView({
               <div className="tile-slot" role="group" aria-label="Oración en construcción">
                 {placedTileUids.length === 0 ? (
                   <span className="muted">
-                    Toca las piezas rusas de abajo en orden para construir tu frase.
+                    Toca las piezas rusas de abajo en orden para escucharlas y construir tu frase.
                   </span>
                 ) : (
                   placedTileUids.map((uid) => {
@@ -778,10 +780,16 @@ export function ConversationalView({
                       type="button"
                       disabled={alreadyPlaced || builderChecked}
                       className="btn tile-btn"
-                      onClick={() => setPlacedTileUids((prev) => [...prev, tile.uid])}
+                      onClick={() => {
+                        void playClip(tile.audioUrl, tile.textRu, playbackRate);
+                        setPlacedTileUids((prev) => [...prev, tile.uid]);
+                      }}
                     >
-                      <span lang="ru" className="ru-inline-lg">
-                        {tile.textRu}
+                      <span className="tile-head">
+                        <span lang="ru" className="ru-inline-lg">
+                          {tile.textRu}
+                        </span>
+                        <SpeakerIcon />
                       </span>
                       <span className="tile-gloss muted">
                         {showPhonetics ? `${tile.pronEs} · ` : ''}
@@ -805,7 +813,10 @@ export function ConversationalView({
                   type="button"
                   className="btn btn-compact"
                   disabled={placedTileUids.length === 0 || builderChecked}
-                  onClick={() => setPlacedTileUids([])}
+                  onClick={() => {
+                    setPlacedTileUids([]);
+                    stopDialogueAndAudio();
+                  }}
                 >
                   Limpiar
                 </button>

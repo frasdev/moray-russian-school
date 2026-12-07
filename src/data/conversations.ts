@@ -147,39 +147,46 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Здра́вствуйте,",
             "pronEs": "zdrás-tvui-tie",
-            "glossEs": "Hola (formal)"
+            "glossEs": "Hola (formal)",
+            "audioUrl": "/audio/corpus/conv-u1-c1.mp3"
           },
           {
             "textRu": "меня́",
             "pronEs": "mi-niá",
-            "glossEs": "me (a mí)"
+            "glossEs": "me (a mí)",
+            "audioUrl": "/audio/corpus/conv-tile-01.mp3"
           },
           {
             "textRu": "зову́т",
             "pronEs": "za-vút",
-            "glossEs": "llaman (a mí)"
+            "glossEs": "llaman (a mí)",
+            "audioUrl": "/audio/corpus/conv-tile-02.mp3"
           },
           {
             "textRu": "А́нна.",
             "pronEs": "án-na",
-            "glossEs": "Anna"
+            "glossEs": "Anna",
+            "audioUrl": "/audio/corpus/conv-tile-03.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Как тебя́ зову́т?",
             "pronEs": "Kak ti-biá za-vút",
-            "glossEs": "¿Cómo te llamas? (informal, no formal)"
+            "glossEs": "¿Cómo te llamas? (informal, no formal)",
+            "audioUrl": "/audio/corpus/conv-tile-04.mp3"
           },
           {
             "textRu": "Я А́нна.",
             "pronEs": "Ya án-na",
-            "glossEs": "Yo Anna (calco del español: en ruso no se dice «я есть»)"
+            "glossEs": "Yo Anna (calco del español: en ruso no se dice «я есть»)",
+            "audioUrl": "/audio/corpus/conv-tile-05.mp3"
           },
           {
             "textRu": "До свида́ния!",
             "pronEs": "Da svi-dá-nia",
-            "glossEs": "Hasta luego (no sirve para presentarse)"
+            "glossEs": "Hasta luego (no sirve para presentarse)",
+            "audioUrl": "/audio/corpus/conv-tile-06.mp3"
           }
         ],
         "tipEs": "El orden «здра́вствуйте» + «меня́ зову́т» va en ese orden: saludo primero, luego el nombre.",
@@ -195,29 +202,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Приве́т,",
             "pronEs": "pri-viét",
-            "glossEs": "Hola (informal)"
+            "glossEs": "Hola (informal)",
+            "audioUrl": "/audio/corpus/conv-u1-c2.mp3"
           },
           {
             "textRu": "как",
             "pronEs": "kak",
-            "glossEs": "cómo"
+            "glossEs": "cómo",
+            "audioUrl": "/audio/corpus/conv-tile-07.mp3"
           },
           {
             "textRu": "дела́?",
             "pronEs": "de-lá",
-            "glossEs": "¿qué tal? (saludo estándar)"
+            "glossEs": "¿qué tal? (saludo estándar)",
+            "audioUrl": "/audio/corpus/conv-tile-08.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Как ва́ши дела́?",
             "pronEs": "Kak vá-shi de-lá",
-            "glossEs": "¿Cómo está? (formal; con «вы»)"
+            "glossEs": "¿Cómo está? (formal; con «вы»)",
+            "audioUrl": "/audio/corpus/conv-tile-09.mp3"
           },
           {
             "textRu": "Отку́да ты?",
             "pronEs": "At-kú-da tɨ",
-            "glossEs": "¿De dónde eres? (pregunta distinta)"
+            "glossEs": "¿De dónde eres? (pregunta distinta)",
+            "audioUrl": "/audio/corpus/conv-tile-10.mp3"
           }
         ],
         "tipEs": "«Как дела́?» es el saludo más común entre iguales; la tilde va en la última sílaba de «дела́».",
@@ -233,29 +245,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Я",
             "pronEs": "ya",
-            "glossEs": "yo"
+            "glossEs": "yo",
+            "audioUrl": "/audio/corpus/conv-tile-11.mp3"
           },
           {
             "textRu": "из",
             "pronEs": "iz",
-            "glossEs": "de (origen)"
+            "glossEs": "de (origen)",
+            "audioUrl": "/audio/corpus/conv-tile-12.mp3"
           },
           {
             "textRu": "Испа́нии.",
             "pronEs": "is-pá-nii",
-            "glossEs": "de España"
+            "glossEs": "de España",
+            "audioUrl": "/audio/corpus/conv-tile-13.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Я в Испа́нии.",
             "pronEs": "Ya v is-pá-nii",
-            "glossEs": "«Estoy en España», no «soy de España»"
+            "glossEs": "«Estoy en España», no «soy de España»",
+            "audioUrl": "/audio/corpus/conv-tile-14.mp3"
           },
           {
             "textRu": "Отку́да я?",
             "pronEs": "At-kú-da ya",
-            "glossEs": "¿De dónde soy? (pregunta, no respuesta)"
+            "glossEs": "¿De dónde soy? (pregunta, no respuesta)",
+            "audioUrl": "/audio/corpus/conv-tile-15.mp3"
           }
         ],
         "tipEs": "«Из» + ciudad o país en genitivo («Испа́нии», «Петербу́рга») es «soy de»; «в» + preposicional es «estoy en».",
@@ -271,29 +288,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Пока́,",
             "pronEs": "pa-ká",
-            "glossEs": "adiós (informal)"
+            "glossEs": "adiós (informal)",
+            "audioUrl": "/audio/corpus/conv-tile-16.mp3"
           },
           {
             "textRu": "до",
             "pronEs": "da",
-            "glossEs": "hasta"
+            "glossEs": "hasta",
+            "audioUrl": "/audio/corpus/conv-tile-17.mp3"
           },
           {
             "textRu": "встре́чи!",
             "pronEs": "fstré-chi",
-            "glossEs": "el encuentro / nos vemos"
+            "glossEs": "el encuentro / nos vemos",
+            "audioUrl": "/audio/corpus/conv-tile-18.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "До свида́ния!",
             "pronEs": "Da svi-dá-nia",
-            "glossEs": "hasta luego (formal)"
+            "glossEs": "hasta luego (formal)",
+            "audioUrl": "/audio/corpus/conv-tile-19.mp3"
           },
           {
             "textRu": "Счастли́во!",
             "pronEs": "Shchis-lí-va",
-            "glossEs": "«¡Suerte! / ¡Que vaya bien!» (despedida informal; aquí buscamos «до встре́чи»)"
+            "glossEs": "«¡Suerte! / ¡Que vaya bien!» (despedida informal; aquí buscamos «до встре́чи»)",
+            "audioUrl": "/audio/corpus/conv-tile-20.mp3"
           }
         ],
         "tipEs": "«Пока́» es el adiós corto e informal; «до встре́чи» se usa cuando ya tenéis acordado volver a veros.",
@@ -486,29 +508,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Прости́те,",
             "pronEs": "pra-stí-tie",
-            "glossEs": "Perdone (formal)"
+            "glossEs": "Perdone (formal)",
+            "audioUrl": "/audio/corpus/conv-tile-21.mp3"
           },
           {
             "textRu": "что",
             "pronEs": "shtó",
-            "glossEs": "qué"
+            "glossEs": "qué",
+            "audioUrl": "/audio/corpus/conv-tile-22.mp3"
           },
           {
             "textRu": "э́то?",
             "pronEs": "é-ta",
-            "glossEs": "esto"
+            "glossEs": "esto",
+            "audioUrl": "/audio/corpus/conv-tile-23.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Кто э́то?",
             "pronEs": "Kto é-ta",
-            "glossEs": "¿Quién es? (solo para personas)"
+            "glossEs": "¿Quién es? (solo para personas)",
+            "audioUrl": "/audio/corpus/conv-tile-24.mp3"
           },
           {
             "textRu": "Где э́то?",
             "pronEs": "Gdié é-ta",
-            "glossEs": "¿Dónde está? (pregunta distinta)"
+            "glossEs": "¿Dónde está? (pregunta distinta)",
+            "audioUrl": "/audio/corpus/conv-tile-25.mp3"
           }
         ],
         "tipEs": "«что» se pronuncia «shtó»: en «что» (y «коне́чно»), la ⟨ч⟩ suena como «sh»; en el resto suele sonar «ch».",
@@ -524,29 +551,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Ско́лько",
             "pronEs": "skól-ka",
-            "glossEs": "cuánto"
+            "glossEs": "cuánto",
+            "audioUrl": "/audio/corpus/conv-tile-26.mp3"
           },
           {
             "textRu": "сто́ит",
             "pronEs": "stó-it",
-            "glossEs": "cuesta"
+            "glossEs": "cuesta",
+            "audioUrl": "/audio/corpus/conv-tile-27.mp3"
           },
           {
             "textRu": "биле́т?",
             "pronEs": "bi-lét",
-            "glossEs": "billete"
+            "glossEs": "billete",
+            "audioUrl": "/audio/corpus/conv-tile-28.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Что сто́ит биле́т?",
             "pronEs": "Shtó stó-it bi-lét",
-            "glossEs": "¿Qué es el billete? (pregunta distinta)"
+            "glossEs": "¿Qué es el billete? (pregunta distinta)",
+            "audioUrl": "/audio/corpus/conv-tile-29.mp3"
           },
           {
             "textRu": "Где биле́т?",
             "pronEs": "Gdié bi-lét",
-            "glossEs": "¿Dónde está el billete?"
+            "glossEs": "¿Dónde está el billete?",
+            "audioUrl": "/audio/corpus/conv-tile-30.mp3"
           }
         ],
         "tipEs": "«Ско́лько» lleva la tilde en la primera sílaba: SKÓL-ka. «сто́ит» la lleva en la primera también: STÓ-it.",
@@ -562,29 +594,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Повтори́те,",
             "pronEs": "paf-ta-rí-tie",
-            "glossEs": "Repita"
+            "glossEs": "Repita",
+            "audioUrl": "/audio/corpus/conv-tile-31.mp3"
           },
           {
             "textRu": "пожа́луйста,",
             "pronEs": "pa-zhá-lus-ta",
-            "glossEs": "por favor"
+            "glossEs": "por favor",
+            "audioUrl": "/audio/corpus/conv-tile-32.mp3"
           },
           {
             "textRu": "ме́дленнее.",
             "pronEs": "miéd-li-ni-ye",
-            "glossEs": "más despacio"
+            "glossEs": "más despacio",
+            "audioUrl": "/audio/corpus/conv-tile-33.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Говори́те ме́дленнее.",
             "pronEs": "Ga-va-rí-tie miéd-li-ni-ye",
-            "glossEs": "Hable más despacio (en vez de repetir)"
+            "glossEs": "Hable más despacio (en vez de repetir)",
+            "audioUrl": "/audio/corpus/conv-tile-34.mp3"
           },
           {
             "textRu": "Повтори́те бы́стро!",
             "pronEs": "Paf-ta-rí-tie bý-stra",
-            "glossEs": "¡Repita rápido! (no es lo que pides)"
+            "glossEs": "¡Repita rápido! (no es lo que pides)",
+            "audioUrl": "/audio/corpus/conv-tile-35.mp3"
           }
         ],
         "tipEs": "El orden es Petición → «пожа́луйста» → «ме́дленнее»: primero lo que pides, después el «por favor».",
@@ -600,34 +637,40 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Как",
             "pronEs": "kak",
-            "glossEs": "cómo"
+            "glossEs": "cómo",
+            "audioUrl": "/audio/corpus/conv-tile-07.mp3"
           },
           {
             "textRu": "сказа́ть",
             "pronEs": "ska-zát",
-            "glossEs": "decir"
+            "glossEs": "decir",
+            "audioUrl": "/audio/corpus/conv-tile-36.mp3"
           },
           {
             "textRu": "«ко́фе»",
             "pronEs": "«kó-fe»",
-            "glossEs": "la palabra «café»"
+            "glossEs": "la palabra «café»",
+            "audioUrl": "/audio/corpus/conv-tile-37.mp3"
           },
           {
             "textRu": "по-ру́сски?",
             "pronEs": "pa-rús-ki",
-            "glossEs": "en ruso"
+            "glossEs": "en ruso",
+            "audioUrl": "/audio/corpus/conv-tile-38.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Что зна́чит «ко́фе»?",
             "pronEs": "Shtó zná-chit «kó-fe»",
-            "glossEs": "¿Qué significa «café»? (pregunta por el significado)"
+            "glossEs": "¿Qué significa «café»? (pregunta por el significado)",
+            "audioUrl": "/audio/corpus/conv-tile-39.mp3"
           },
           {
             "textRu": "Как вы говори́те по-ру́сски?",
             "pronEs": "Kak vy ga-va-rí-tie pa-rús-ki",
-            "glossEs": "¿Cómo habla usted en ruso?"
+            "glossEs": "¿Cómo habla usted en ruso?",
+            "audioUrl": "/audio/corpus/conv-tile-40.mp3"
           }
         ],
         "tipEs": "«Как сказа́ть …?» = ¿cómo se dice…? y «Что зна́чит …?» = ¿qué significa…? No son intercambiables.",
@@ -820,34 +863,40 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Я",
             "pronEs": "ya",
-            "glossEs": "yo"
+            "glossEs": "yo",
+            "audioUrl": "/audio/corpus/conv-tile-11.mp3"
           },
           {
             "textRu": "живу́",
             "pronEs": "zhi-vú",
-            "glossEs": "vivo"
+            "glossEs": "vivo",
+            "audioUrl": "/audio/corpus/conv-tile-41.mp3"
           },
           {
             "textRu": "в",
             "pronEs": "v",
-            "glossEs": "en"
+            "glossEs": "en",
+            "audioUrl": "/audio/corpus/conv-tile-42.mp3"
           },
           {
             "textRu": "Мадри́де.",
             "pronEs": "ma-drí-de",
-            "glossEs": "Madrid"
+            "glossEs": "Madrid",
+            "audioUrl": "/audio/corpus/conv-tile-43.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Я из Мадри́да.",
             "pronEs": "Ya iz ma-drí-da",
-            "glossEs": "«Yo soy de Madrid» (el origen, no dónde vives)"
+            "glossEs": "«Yo soy de Madrid» (el origen, no dónde vives)",
+            "audioUrl": "/audio/corpus/conv-tile-44.mp3"
           },
           {
             "textRu": "Я живу́ в о́фисе.",
             "pronEs": "Ya zhi-vú v ó-fi-se",
-            "glossEs": "«Vivo en una oficina»"
+            "glossEs": "«Vivo en una oficina»",
+            "audioUrl": "/audio/corpus/conv-tile-45.mp3"
           }
         ],
         "tipEs": "«Живу́» = vivo (lugar donde estás), «из» = soy de (procedencia). La ciudad tras «в» va en preposicional: Мадри́де.",
@@ -863,29 +912,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Я",
             "pronEs": "ya",
-            "glossEs": "yo"
+            "glossEs": "yo",
+            "audioUrl": "/audio/corpus/conv-tile-46.mp3"
           },
           {
             "textRu": "из",
             "pronEs": "iz",
-            "glossEs": "de (origen)"
+            "glossEs": "de (origen)",
+            "audioUrl": "/audio/corpus/conv-tile-47.mp3"
           },
           {
             "textRu": "Испа́нии.",
             "pronEs": "is-pá-nii",
-            "glossEs": "de España"
+            "glossEs": "de España",
+            "audioUrl": "/audio/corpus/conv-tile-48.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Я в Испа́нии.",
             "pronEs": "Ya v is-pá-nii",
-            "glossEs": "«Estoy en España»"
+            "glossEs": "«Estoy en España»",
+            "audioUrl": "/audio/corpus/conv-tile-49.mp3"
           },
           {
             "textRu": "Я живу́ в Испа́нии.",
             "pronEs": "Ya zhi-vú v is-pá-nii",
-            "glossEs": "«Vivo en España»"
+            "glossEs": "«Vivo en España»",
+            "audioUrl": "/audio/corpus/conv-tile-50.mp3"
           }
         ],
         "tipEs": "El país tras «из» va en genitivo y termina en «-ии»: Испа́нии.",
@@ -901,29 +955,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Мне",
             "pronEs": "mne",
-            "glossEs": "a mí (el que siente)"
+            "glossEs": "a mí (el que siente)",
+            "audioUrl": "/audio/corpus/conv-tile-51.mp3"
           },
           {
             "textRu": "нра́вится",
             "pronEs": "nrá-vi-tsa",
-            "glossEs": "gusta (verbo reflexivo)"
+            "glossEs": "gusta (verbo reflexivo)",
+            "audioUrl": "/audio/corpus/conv-tile-52.mp3"
           },
           {
             "textRu": "му́зыка.",
             "pronEs": "mú-zi-ka",
-            "glossEs": "música"
+            "glossEs": "música",
+            "audioUrl": "/audio/corpus/conv-tile-53.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Мне нра́вятся му́зыка.",
             "pronEs": "Mne nrá-viat-sa mú-zi-ka",
-            "glossEs": "el verbo en plural no encaja con un solo sustantivo"
+            "glossEs": "el verbo en plural no encaja con un solo sustantivo",
+            "audioUrl": "/audio/corpus/conv-tile-54.mp3"
           },
           {
             "textRu": "Я нра́вю му́зыку.",
             "pronEs": "Ya nrá-vliu mú-zi-ku",
-            "glossEs": "«Yo gusto la música» (calco del español: en ruso el verbo es reflexivo)"
+            "glossEs": "«Yo gusto la música» (calco del español: en ruso el verbo es reflexivo)",
+            "audioUrl": "/audio/corpus/conv-tile-55.mp3"
           }
         ],
         "tipEs": "Con «мне нра́вится» el sustantivo va en Nominativo y en singular. «Me gusta el vino» = «Мне нра́вится вино́», no «Мне нра́вится ви́на».",
@@ -939,34 +998,40 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "У́тром",
             "pronEs": "ú-tram",
-            "glossEs": "por la mañana"
+            "glossEs": "por la mañana",
+            "audioUrl": "/audio/corpus/conv-tile-56.mp3"
           },
           {
             "textRu": "я",
             "pronEs": "ya",
-            "glossEs": "yo"
+            "glossEs": "yo",
+            "audioUrl": "/audio/corpus/conv-tile-46.mp3"
           },
           {
             "textRu": "пью",
             "pronEs": "piú",
-            "glossEs": "bebo"
+            "glossEs": "bebo",
+            "audioUrl": "/audio/corpus/conv-tile-57.mp3"
           },
           {
             "textRu": "ко́фе.",
             "pronEs": "kó-fe",
-            "glossEs": "café"
+            "glossEs": "café",
+            "audioUrl": "/audio/corpus/conv-tile-37.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Ве́чером я чита́ю кни́гу.",
             "pronEs": "Vé-chi-ram ya chi-tá-yu kní-gu",
-            "glossEs": "«Por la tarde leo un libro» (otra rutina)"
+            "glossEs": "«Por la tarde leo un libro» (otra rutina)",
+            "audioUrl": "/audio/corpus/conv-tile-58.mp3"
           },
           {
             "textRu": "Я пью ко́фе у́тром.",
             "pronEs": "Ya piú kó-fe ú-tram",
-            "glossEs": "el mismo contenido en otro orden"
+            "glossEs": "el mismo contenido en otro orden",
+            "audioUrl": "/audio/corpus/conv-tile-59.mp3"
           }
         ],
         "tipEs": "El orden neutro (sujeto + verbo antes del adverbio) también existe: «Я пью ко́фе у́тром» se entiende, pero enfatiza menos el momento del día.",
@@ -1159,29 +1224,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Мо́жно",
             "pronEs": "mó-zhna",
-            "glossEs": "¿se puede / me permite?"
+            "glossEs": "¿se puede / me permite?",
+            "audioUrl": "/audio/corpus/conv-tile-60.mp3"
           },
           {
             "textRu": "ко́фе,",
             "pronEs": "kó-fe",
-            "glossEs": "café"
+            "glossEs": "café",
+            "audioUrl": "/audio/corpus/conv-tile-61.mp3"
           },
           {
             "textRu": "пожа́луйста?",
             "pronEs": "pa-zhá-lus-ta",
-            "glossEs": "por favor"
+            "glossEs": "por favor",
+            "audioUrl": "/audio/corpus/conv-tile-32.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Я хочу́ ко́фе.",
             "pronEs": "Ya ja-chú kó-fe",
-            "glossEs": "«Quiero café» (más directo; la forma más educada lleva «мо́жно»)"
+            "glossEs": "«Quiero café» (más directo; la forma más educada lleva «мо́жно»)",
+            "audioUrl": "/audio/corpus/conv-comb-01.mp3"
           },
           {
             "textRu": "Ко́фе, пожа́луйста!",
             "pronEs": "Kó-fe, pa-zhá-lus-ta",
-            "glossEs": "sin «мо́жно» suena a orden en algunos contextos"
+            "glossEs": "sin «мо́жно» suena a orden en algunos contextos",
+            "audioUrl": "/audio/corpus/conv-tile-62.mp3"
           }
         ],
         "tipEs": "«Мо́жно …, пожа́луйста?» es la forma más educada; «Я хочу́ …» es directa y también correcta.",
@@ -1197,29 +1267,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Я",
             "pronEs": "ya",
-            "glossEs": "yo"
+            "glossEs": "yo",
+            "audioUrl": "/audio/corpus/conv-tile-46.mp3"
           },
           {
             "textRu": "хочу́",
             "pronEs": "ja-chú",
-            "glossEs": "quiero"
+            "glossEs": "quiero",
+            "audioUrl": "/audio/corpus/conv-tile-63.mp3"
           },
           {
             "textRu": "чай.",
             "pronEs": "chai",
-            "glossEs": "té"
+            "glossEs": "té",
+            "audioUrl": "/audio/corpus/conv-tile-64.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Я хочу́ ча́ем.",
             "pronEs": "Ya ja-chú chá-yem",
-            "glossEs": "error de caso: «ча́ем» es instrumental («con té»), aquí hace falta acusativo"
+            "glossEs": "error de caso: «ча́ем» es instrumental («con té»), aquí hace falta acusativo",
+            "audioUrl": "/audio/corpus/conv-tile-65.mp3"
           },
           {
             "textRu": "Мо́жно чай?",
             "pronEs": "Mó-zhna chai",
-            "glossEs": "«¿se puede un té?» (pregunta, no petición)"
+            "glossEs": "«¿se puede un té?» (pregunta, no petición)",
+            "audioUrl": "/audio/corpus/conv-tile-66.mp3"
           }
         ],
         "tipEs": "Con «хочу́» usamos acusativo («чай»); el partitivo «ча́ю» también existe en ruso coloquial («algo de té»).",
@@ -1235,29 +1310,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Спаси́бо,",
             "pronEs": "spa-sí-ba",
-            "glossEs": "gracias"
+            "glossEs": "gracias",
+            "audioUrl": "/audio/corpus/conv-tile-67.mp3"
           },
           {
             "textRu": "э́то",
             "pronEs": "é-ta",
-            "glossEs": "eso"
+            "glossEs": "eso",
+            "audioUrl": "/audio/corpus/conv-tile-23.mp3"
           },
           {
             "textRu": "всё.",
             "pronEs": "fsió",
-            "glossEs": "todo"
+            "glossEs": "todo",
+            "audioUrl": "/audio/corpus/conv-tile-68.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Пожа́луйста, спаси́бо!",
             "pronEs": "Pa-zhá-lus-ta, spa-sí-ba",
-            "glossEs": "orden invertido: en ruso se agradece primero"
+            "glossEs": "orden invertido: en ruso se agradece primero",
+            "audioUrl": "/audio/corpus/conv-tile-69.mp3"
           },
           {
             "textRu": "Не́ за что, спаси́бо.",
             "pronEs": "Nié-za-shta, spa-sí-ba",
-            "glossEs": "«de nada» responde a un agradecimiento, no se combina así."
+            "glossEs": "«de nada» responde a un agradecimiento, no se combina así.",
+            "audioUrl": "/audio/corpus/conv-tile-70.mp3"
           }
         ],
         "tipEs": "En ruso el orden es «gracias» y después «eso es todo», no al revés.",
@@ -1273,29 +1353,34 @@ export const CONVERSATION_UNITS: ConversationUnit[] = [
           {
             "textRu": "Отли́чно,",
             "pronEs": "at-líchna",
-            "glossEs": "¡genial!"
+            "glossEs": "¡genial!",
+            "audioUrl": "/audio/corpus/conv-tile-71.mp3"
           },
           {
             "textRu": "договори́лись,",
             "pronEs": "da-ga-va-rí-lis",
-            "glossEs": "¡acordado!"
+            "glossEs": "¡acordado!",
+            "audioUrl": "/audio/corpus/conv-tile-72.mp3"
           },
           {
             "textRu": "до свида́ния!",
             "pronEs": "da svi-dá-nia",
-            "glossEs": "hasta luego"
+            "glossEs": "hasta luego",
+            "audioUrl": "/audio/corpus/conv-tile-19.mp3"
           }
         ],
         "distractorTiles": [
           {
             "textRu": "Коне́чно, договори́лись!",
             "pronEs": "Ka-niésh-na, da-ga-va-rí-lis",
-            "glossEs": "«claro» también vale, pero no expresa el entusiasmo de «отли́чно»"
+            "glossEs": "«claro» también vale, pero no expresa el entusiasmo de «отли́чно»",
+            "audioUrl": "/audio/corpus/conv-tile-73.mp3"
           },
           {
             "textRu": "Жаль, до свида́ния!",
             "pronEs": "Zhal, da svi-dá-nia",
-            "glossEs": "«¡Qué lástima!» no encaja al aceptar algo"
+            "glossEs": "«¡Qué lástima!» no encaja al aceptar algo",
+            "audioUrl": "/audio/corpus/conv-tile-74.mp3"
           }
         ],
         "tipEs": "«Договори́лись» va en pasado plural reflexivo: da-ga-va-rí-lis («quedamos en ello»).",

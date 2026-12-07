@@ -780,6 +780,18 @@
     max-inline-size: 100%;
   }
 
+  .tile-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .tile-head .ui-icon {
+    inline-size: 0.85rem;
+    block-size: 0.85rem;
+    color: var(--muted);
+  }
+
   .tile-gloss {
     font-size: 0.82rem;
     line-height: 1.25;

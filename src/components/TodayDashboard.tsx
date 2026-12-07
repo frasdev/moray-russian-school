@@ -154,11 +154,11 @@ export function TodayDashboard({
 
       <details className="disclosure" aria-labelledby="voice-preview-heading">
         <summary id="voice-preview-heading">
-          Prueba de voz local · F5-TTS-Russian (199 clips y 3 muestras) · Local GPU
+          Prueba de voz local · F5-TTS-Russian (273 clips y 3 muestras) · Local GPU
         </summary>
         <div className="stack mt-sm">
           <p className="muted">
-            Voces de referencia locales en tu RTX 4060 Ti con marca explícita de acento (<code>+</code>). Todo el corpus (199 clips y 3 muestras) está pregenerado en caché local.
+            Voces de referencia locales en tu RTX 4060 Ti con marca explícita de acento (<code>+</code>). Todo el corpus (273 clips y 3 muestras) está pregenerado en caché local.
           </p>
 
           <div className="stack">

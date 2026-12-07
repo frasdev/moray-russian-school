@@ -1,8 +1,8 @@
-# Checkpoint del proyecto `moray` — 2026-12-06
+# Checkpoint del proyecto `moray` — 2026-12-07
 
 - **Repositorio / Workspace:** `moray` (`C:\Users\Abraham\orca\workspaces\learn-russian\moray`)
 - **Rama:** `Abysalex/feature-escuela-russo-cientifica`
-- **Commit base anterior:** `411950d` *(esta fase consolida Pilot Wave 1 & Wave 2 de `adversarial-verification`: auditoría cruzada ciega, triage del Juez, correcciones endurecidas en `db.ts`, `fsrs.ts`, `pronunciationProxy.ts` y `tutorProxy.ts`, y pruebas basadas en propiedades con `fast-check`)*
+- **Commit base anterior:** `411950d` *(tras Pilot Wave 1 & Wave 2; cambios locales sin confirmar aún de audio al tocar piezas en Constructor pendientes de auditoría en navegador antes de `git commit`)*
 - **Fuente de verdad:** [`docs/research/03-gemini-analysis-and-blueprint.md`](docs/research/03-gemini-analysis-and-blueprint.md) *(aviso expreso: `01` y `02` contienen errores corregidos en `03` y no deben usarse como fuente normativa; nota normativa: Whisper local en GPU vía `/api/pronunciation` es una adición intencional post-MVP superpuesta de forma segura sobre la reproducción de referencia lado a lado)*
 
 ---
@@ -11,7 +11,7 @@
 1. **Nivel inicial y enfoque:** Cero absoluto; arranque en Fase 0 + Ruso conversacional con modo `Lectura fácil`.
 2. **Ritmo diario:** 15–30 min/día (tope conservador de tarjetas nuevas/día en FSRS).
 3. **Arquitectura local-first:** React + TypeScript + Vite + `ts-fsrs` + IndexedDB/Dexie + respaldo JSON en español.
-4. **Audio local offline (`F5-TTS-Russian`):** Ejecutado en NVIDIA RTX 4060 Ti; **202** MP3 cacheados en `public/audio/` (`~5.81 MiB`) + **4** voces abiertas en `scripts/tts/voices/` (`~1.13 MiB`) con licencias verificadas.
+4. **Audio local offline (`F5-TTS-Russian`):** Ejecutado en NVIDIA RTX 4060 Ti; **276** MP3 cacheados en `public/audio/` (`273` corpus + `3` muestras, `~6.90 MiB`) + **4** voces abiertas en `scripts/tts/voices/` (`~1.13 MiB`) con licencias verificadas.
 5. **Evaluación de pronunciación local en GPU:** `openai/whisper-small` (`~926 MiB`, licencia MIT) vía `/api/pronunciation` (`server/pronunciationProxy.ts` + `scripts/tts/eval_pronunciation.py`).
 6. **Tutor y secretos:** `MiniMax-M3.1-Flash` vía `server/tutorProxy.ts` leyendo `MINIMAX_API_KEY` desde `.env.local` (`.env`, `.env.local`, `.env.*.local` excluidos en `.gitignore`; `!.env.example` versionado).
 7. **Idioma, colaboración y guardrails:** Contenido, interfaz y documentación en **español** + alertas de falsos amigos; repositorio público en modo **Solo Issues** (PRs externos rechazados/cerrados automáticamente y reporte privado de vulnerabilidades).
@@ -35,8 +35,12 @@
   - `server/tutorProxy.ts` — `AbortSignal.timeout(25_000)` en `fetchImpl`, validación `Array.isArray(json.content)` y respuestas `502`/error acotadas sin filtrar cuerpos crudos de upstream.
   - `src/lib/fsrs.ts` — coerción segura de `desiredRetention` en `getScheduler` con limpieza de caché en `.catch()` y saneamiento de `dailyNewLimit`/`newIntroducedToday` en `selectDailyQueue`.
   - `tests/domain.test.ts` + `package.json` (`fast-check`) — 8 regresiones/propiedades PBT cubriendo confinamiento de rutas, invariantes FSRS/cola/intercalado, respaldo JSON, `text.ts` y recuperación C2/M7/M8/L14 en proxies.
+- **Audio al tocar piezas del Constructor (`Builder`):**
+  - `src/types.ts`, `src/data/conversations.ts`, `src/components/ConversationalView.tsx`, `src/styles/app.css` y `src/components/TodayDashboard.tsx`: las **85** piezas en los **16** retos del Constructor incorporan `audioUrl` con la voz del reto (`female_studio` o `male_studio`, cero reutilización de `cyr-*`; **77** URLs únicas de pieza incluyendo **3** reutilizaciones de estudio y **74** clips nuevos `conv-tile-01..74.mp3`), totalizando **182** clips conversacionales únicos.
+  - Al tocar una pieza en `.tile-bank` se reproduce su clip y se coloca en `.tile-slot`; pulsar en `.tile-slot` la retira sin reproducir; `Limpiar` vacía la frase y detiene audio; `playClip` limpia `audioNote` en `cached_f5_tts`/`aborted` y solo muestra `.notice` ante avisos reales (evitando CLS); único `<button>` por pieza con `SpeakerIcon` decorativo (`aria-hidden="true"`, `.tile-head`).
+  - Relevo aprobado por cuota de Claude 5.5 (Respaldo 1): `claude-sonnet-5-5` generó los `74/74` clips `conv-tile-*.mp3` y el borrador de código antes de agotar cuota; `antigravity` / `gemini-4-hydrogen` (`--effort high`) completó la auditoría acústica, verificación de accesibilidad/conteo y documentación.
 - **Documentación clone-ready, colaboración y seguridad:**
-  - `README.md` — Guía en español del repositorio (`~7.95 MiB` versionados frente a `~7.3 GiB` locales ignorados), inicio rápido offline (`npm install && npm run dev`), enlaces verificados a `openai/whisper-small`, `Misha24-10/F5-TTS_RUSSIAN`, PyTorch, FFmpeg y MiniMax, tabla de licencias de voces y enlace a políticas de colaboración/seguridad.
+  - `README.md` — Guía en español del repositorio (`~9.10 MiB` en disco frente a `~7.3 GiB` locales ignorados, **276** MP3 offline: `273` corpus + `3` muestras), inicio rápido offline (`npm install && npm run dev`), enlaces verificados a `openai/whisper-small`, `Misha24-10/F5-TTS_RUSSIAN`, PyTorch, FFmpeg y MiniMax, tabla de licencias de voces y enlace a políticas de colaboración/seguridad.
   - `CONTRIBUTING.md` y `SECURITY.md` — Política estricta **Solo Issues** (sin PRs externos) y canal privado vía **GitHub Security Advisories / Private vulnerability reporting**.
   - `.github/ISSUE_TEMPLATE/config.yml`, `bug_report.yml`, `suggestion.yml` — Formularios estructurados en español (`blank_issues_enabled: false`).
   - `.github/workflows/close-external-prs.yml` — Workflow endurecido (`pull_request_target`, sin `actions/checkout`, permiso mínimo `pull-requests: write`) que cierra y comenta PRs externos.
@@ -44,18 +48,21 @@
   - `.gitignore` — Mantiene fuera del índice `node_modules/`, `dist/`, `.env`, `.env.local`, `.env.*.local`, `scripts/tts/.venv/`, `scripts/tts/models/`, `*.pyc`, `__pycache__/`, `.vite/`, `tsconfig.tsbuildinfo`, conservando `!.env.example`.
 - **Hito 2 y núcleo MVP:** `vite.config.ts`, `server/tutorProxy.ts`, `src/lib/` (`text.ts`, `fsrs.ts`, `db.ts`, `metrics.ts`, `audio.ts` con `stopActiveAudio()` y `playbackToken`), `src/data/` (`cyrillic.ts`, `srsSeeds.ts`, `stories.ts`, `hvpt.ts`, `piDrills.ts`, `referenceCases.ts`) y rediseño accesible de `Phase0Lab.tsx`.
 - **Ruso conversacional y pronunciación GPU:** `src/data/conversations.ts` (4 unidades, diálogo a 2 voces А́нна `female_studio` y Макси́м `male_studio`, bloques clave, constructor, escucha → responde y combinador libre de 20 frases), `src/components/ConversationalView.tsx`, `src/components/PronunciationRecorder.tsx`, `src/components/Icons.tsx`, `server/pronunciationProxy.ts`, `scripts/tts/eval_pronunciation.py` y endpoints `/api/pronunciation/health` y `/api/pronunciation` (límite 6 MB, rutas estrictas dentro de `public/audio/`).
-- **Pipeline de audio `F5-TTS-Russian` (`scripts/tts/`):** `generate_samples.py` y `generate_corpus.py`, 4 voces en `scripts/tts/voices/voices_meta.json` (`primary` CC BY-NC 4.0, `secondary` CC0 1.0, `female_studio` y `male_studio` Public Domain) y `scripts/tts/corpus_manifest.json` (`199` entradas) respaldando **199** clips en `public/audio/corpus/` + **3** muestras en `public/audio/samples/` (**202 MP3** totales).
+- **Pipeline de audio `F5-TTS-Russian` (`scripts/tts/`):** `generate_samples.py` y `generate_corpus.py`, 4 voces en `scripts/tts/voices/voices_meta.json` (`primary` CC BY-NC 4.0, `secondary` CC0 1.0, `female_studio` y `male_studio` Public Domain) y `scripts/tts/corpus_manifest.json` (`273` entradas) respaldando **273** clips en `public/audio/corpus/` + **3** muestras en `public/audio/samples/` (**276 MP3** totales, `~6.90 MiB`).
 - **Rediseño UX/UI (Waves 1–4C):** `index.html`, `src/styles/app.css`, `src/App.tsx` y `src/components/` — paleta editorial claro/oscuro (`light-dark` + `@media`), separación de 3 roles visuales, `@container` para `TutorDrawer`, `popover="auto"` en `? Guía`, `Respuesta modelo` colapsada por defecto, selector JSON en español con `:focus-visible`, y móvil `390×844` con Turno 1 completo *above the fold* (`521.64..835.94 px`) sin desbordamiento horizontal.
 
 ---
 
 ## 4. Instantánea de verificación (tras las últimas ediciones)
-- **Tests automatizados (`npm test`):** `tests/domain.test.ts` → **28/28 en verde** (`0` omitidos; incluye 20 tests base + 8 propiedades/regresiones `fast-check`).
+- **Tests automatizados (`npm test`):** `tests/domain.test.ts` → **28/28 en verde** (`0` omitidos; incluye verificación de las 85 piezas, 182 clips conversacionales únicos en disco `> 1000 B`, cero `cyr-*` y 8 propiedades/regresiones `fast-check`).
 - **Typecheck y build (`npm run build`):** `tsc -b && vite build` → **salida `0`** (`84` módulos transformados).
+- **Control acústico `conv-tile-01..74.mp3` (FFmpeg PCM 24 kHz):** **74/74 en verde** (`0` fallos con umbral `voiced_span >= 0.12 s` y `peak >= 0.15`; clips más breves como `пью.` `0.256 s`/`0.498`, `до.` `0.274 s`/`0.672`, `в.` `0.281 s`/`0.448`, `из.` `0.309 s`/`0.378`, `Я.` `0.317 s`/`0.570` y `0.357 s`/`0.636`).
 - **Higiene `.gitignore` (`git check-ignore`):** `.env`, `.env.local`, `scripts/tts/.venv`, `scripts/tts/models`, `node_modules` y `dist` verificados como ignorados; `git check-ignore .env.example` devuelve salida `1` (no ignorado).
 - **Validación YAML (`PyYAML`):** `.github/ISSUE_TEMPLATE/config.yml`, `bug_report.yml`, `suggestion.yml` y `.github/workflows/close-external-prs.yml` validados sin tabulaciones y con esquema correcto.
-- **Inventario en disco:** `public/audio/corpus/` = **199** MP3, `public/audio/samples/` = **3** MP3 (**202** totales), `scripts/tts/corpus_manifest.json` = **199** entradas, `scripts/tts/voices/voices_meta.json` = **4** voces.
+- **Inventario en disco:** `public/audio/corpus/` = **273** MP3 (`6.73 MiB`), `public/audio/samples/` = **3** MP3 (`0.17 MiB`), total **276** MP3 (`6.90 MiB`); `scripts/tts/corpus_manifest.json` = **273** entradas (`74` `conv-tile-*`); `scripts/tts/voices/voices_meta.json` = **4** voces.
 - **Auditoría independiente en navegador integrado de Orca (`UX Wave 4` y `4C`, `http://localhost:5173/`):** `PASS` (`0 HIGH`, `0 MEDIUM`), 11 capturas comparadas en `1440×900` y `390×844`, `0` errores de consola y `0` fallos de red (`291` peticiones), más validación manual en vivo por el usuario ("todo en orden").
+- **Auditoría visual/navegador independiente (Constructor con audio, `http://localhost:5173/`):** **`PASS`** en `1440×900` y `390×844` (claro/oscuro), con `0` errores de consola/red y `0` salto CLS.
+- **Verificación de piezas y audio en vivo:** cargas `206`/`200` incluyendo la pieza monoletra `в` (`conv-tile-42`), con alineación centrada de iconos (`iconYCenterDiff=0`).
 - **Deuda menor no bloqueante:** orden CSS de `.row-wrap` (`.hide-sm` en leyenda de hablantes móvil) dejado sin cambio extra al quedar Turno 1 íntegro dentro de `844 px`.
 
 ---

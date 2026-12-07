@@ -240,6 +240,7 @@ export interface BuilderTile {
   textRu: string;
   pronEs: string;
   glossEs: string;
+  audioUrl: string;
 }
 
 export interface BuilderChallenge {

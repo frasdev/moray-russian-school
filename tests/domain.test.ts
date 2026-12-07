@@ -491,14 +491,16 @@ describe('Local pronunciation evaluator proxy', () => {
   });
 });
 
-describe('Conversational curriculum integrity & 108 audio MP3s', () => {
-  it('contains 4 units, 20 combinator phrases, 108 unique audio clips present on disk, and clean Cyrillic', () => {
+describe('Conversational curriculum integrity & 182 audio MP3s', () => {
+  it('contains 4 units, 20 combinator phrases, 182 unique audio clips present on disk, and clean Cyrillic', () => {
     expect(PRONUNCIATION_GUIDE_ES).toHaveLength(8);
     expect(CONVERSATION_UNITS).toHaveLength(4);
     expect(CONVERSATION_COMBINATOR).toHaveLength(5);
 
     const seenAudioUrls = new Set<string>();
     const russianTexts: string[] = [];
+    const tileUrls: string[] = [];
+    let builderTileCount = 0;
 
     for (const unit of CONVERSATION_UNITS) {
       for (const line of unit.dialogue) {
@@ -513,6 +515,12 @@ describe('Conversational curriculum integrity & 108 audio MP3s', () => {
         seenAudioUrls.add(b.audioUrl);
         russianTexts.push(b.targetRu, b.tipEs);
         expect(b.correctTiles.map((t) => t.textRu).join(' ')).toBe(b.targetRu);
+        for (const tile of [...b.correctTiles, ...b.distractorTiles]) {
+          builderTileCount += 1;
+          seenAudioUrls.add(tile.audioUrl);
+          tileUrls.push(tile.audioUrl);
+          russianTexts.push(tile.textRu);
+        }
       }
       for (const lr of unit.listenRespond) {
         seenAudioUrls.add(lr.promptAudioUrl);
@@ -532,7 +540,19 @@ describe('Conversational curriculum integrity & 108 audio MP3s', () => {
     }
 
     expect(combinatorCount).toBe(20);
-    expect(seenAudioUrls.size).toBe(108);
+    expect(builderTileCount).toBe(85);
+    expect(seenAudioUrls.size).toBe(182);
+    expect(new Set(tileUrls).size).toBe(77);
+    for (const url of tileUrls) expect(url).not.toMatch(/\/audio\/corpus\/cyr-/);
+
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), 'scripts', 'tts', 'corpus_manifest.json'), 'utf-8'),
+    ) as Array<{ id: string; text_ru: string; f5_text: string; voice?: string }>;
+    for (const entry of manifest.filter((e) => e.id.startsWith('conv-tile-'))) {
+      expect(['female_studio', 'male_studio']).toContain(entry.voice);
+      expect(entry.f5_text).not.toMatch(/\+[ёЁ]/);
+      russianTexts.push(entry.text_ru);
+    }
 
     for (const text of russianTexts) {
       expect(text).not.toMatch(/[ёЁ]\u0301/);
@@ -543,6 +563,7 @@ describe('Conversational curriculum integrity & 108 audio MP3s', () => {
       expect(url).toMatch(/^\/audio\/corpus\/conv-[a-z0-9-]+\.mp3$/);
       const diskPath = path.join(process.cwd(), 'public', url.slice(1));
       expect(fs.existsSync(diskPath), `Missing MP3 on disk: ${diskPath}`).toBe(true);
+      expect(fs.statSync(diskPath).size, `Silent/empty MP3: ${diskPath}`).toBeGreaterThan(1000);
     }
   });
 });

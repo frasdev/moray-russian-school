@@ -10,14 +10,14 @@ Incluye **Fase 0** (aprendizaje y discriminación de cirílico), **discriminaci�
 
 | Alcance | Contenido | Tamaño aprox. |
 | --- | --- | --- |
-| **Incluido tras `git clone`** | Código fuente (`src/`, `server/`, `tests/`), **202 clips MP3 pre-generados** en `public/audio/` (`199` en `public/audio/corpus/` + `3` muestras en `public/audio/samples/`, `~5.81 MiB` — funciona 100 % offline sin Python ni GPU), **4 voces de referencia** en `scripts/tts/voices/` (`~1.13 MiB`) y documentación en `docs/` | `~7.95 MiB` |
+| **Incluido tras `git clone`** | Código fuente (`src/`, `server/`, `tests/`), **276 clips MP3 pre-generados** en `public/audio/` (`273` en `public/audio/corpus/` + `3` muestras en `public/audio/samples/`, `~6.90 MiB` — funciona 100 % offline sin Python ni GPU), **4 voces de referencia** en `scripts/tts/voices/` (`~1.13 MiB`) y documentación en `docs/` | `~9.10 MiB` |
 | **Excluido por `.gitignore` (nunca se sube)** | `node_modules/`, `dist/`, `.env`, `.env.local`, `.env.*.local`, `scripts/tts/.venv/`, `scripts/tts/models/`, `__pycache__/`, `*.pyc`, `.vite/`, `tsconfig.tsbuildinfo` | `~7.3 GiB` locales |
 
 > **Fuente de verdad lingüística:** [`docs/research/03-gemini-analysis-and-blueprint.md`](docs/research/03-gemini-analysis-and-blueprint.md) es el documento normativo del currículo. Los borradores históricos `01` y `02` contienen errores ya corregidos en `03` y no deben usarse como referencia normativa.
 
 ---
 
-## Inicio rápido (app web + 202 audios offline, sin Python ni GPU)
+## Inicio rápido (app web + 276 audios offline, sin Python ni GPU)
 
 **Requisitos:** Node.js 22+ y npm.
 
@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:5173/`. Todo el estudio base y los 202 MP3 de audio funcionan sin conexión ni Python.
+Abre `http://localhost:5173/`. Todo el estudio base y los 276 MP3 de audio funcionan sin conexión ni Python.
 
 Comandos de verificación:
 
