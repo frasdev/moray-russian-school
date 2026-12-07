@@ -128,9 +128,12 @@ export function ConversationalView({
   const activeEnding = activeStem.endings[endingIdx % activeStem.endings.length];
 
   const dialogueSpeakers = useMemo(() => {
-    const f = activeUnit.dialogue.find((d) => d.speaker === 'female_studio')?.speakerName ?? 'А́нна';
-    const m = activeUnit.dialogue.find((d) => d.speaker === 'male_studio')?.speakerName ?? 'Макси́м';
-    return { female: f, male: m };
+    const f = activeUnit.dialogue.find((d) => d.speaker === 'female_studio');
+    const m = activeUnit.dialogue.find((d) => d.speaker === 'male_studio');
+    return {
+      female: { ru: f?.speakerName ?? 'А́нна', es: f?.speakerNameEs ?? 'Anna' },
+      male: { ru: m?.speakerName ?? 'Макси́м', es: m?.speakerNameEs ?? 'Maksim' },
+    };
   }, [activeUnit]);
 
   const stopDialogueAndAudio = () => {
@@ -542,13 +545,15 @@ export function ConversationalView({
                 </div>
 
                 <div className="row-wrap hide-sm">
-                  <span className="speaker-chip">
-                    <span className="speaker-avatar" aria-hidden="true">А</span>
-                    {dialogueSpeakers.female} · voz F
+                  <span className="speaker-chip" data-speaker="female_studio">
+                    <span className="speaker-dot" aria-hidden="true" />
+                    <span lang="ru">{dialogueSpeakers.female.ru}</span>{' '}
+                    <span className="muted">({dialogueSpeakers.female.es})</span>
                   </span>
-                  <span className="speaker-chip">
-                    <span className="speaker-avatar" aria-hidden="true">М</span>
-                    {dialogueSpeakers.male} · voz M
+                  <span className="speaker-chip" data-speaker="male_studio">
+                    <span className="speaker-dot" aria-hidden="true" />
+                    <span lang="ru">{dialogueSpeakers.male.ru}</span>{' '}
+                    <span className="muted">({dialogueSpeakers.male.es})</span>
                   </span>
                 </div>
               </div>
@@ -556,7 +561,6 @@ export function ConversationalView({
               {activeUnit.dialogue.map((line, idx) => {
                 const recorderOpen = activeRecorderId === line.id;
                 const isSpeakingNow = activeDialogueTurnId === line.id;
-                const avatarLetter = line.speaker === 'female_studio' ? 'А' : 'М';
                 return (
                   <article
                     key={line.id}
@@ -564,17 +568,16 @@ export function ConversationalView({
                     className={`surface-card dialogue-turn ${isSpeakingNow ? 'is-speaking' : ''}`}
                   >
                     <div className="row-between">
-                      <span className="speaker-chip">
-                        <span className="speaker-avatar" aria-hidden="true">
-                          {avatarLetter}
-                        </span>
-                        {line.speakerName} · {line.speaker === 'female_studio' ? 'Voz F' : 'Voz M'}
+                      <span className="speaker-chip" data-speaker={line.speaker}>
+                        <span className="speaker-dot" aria-hidden="true" />
+                        <strong lang="ru">{line.speakerName}</strong>{' '}
+                        <span className="muted">({line.speakerNameEs})</span>
                       </span>
                       <div className="row-wrap">
                         <button
                           type="button"
                           className="btn btn-icon"
-                          aria-label={`Escuchar turno ${idx + 1}: ${line.speakerName}`}
+                          aria-label={`Escuchar turno ${idx + 1}: ${line.speakerName} (${line.speakerNameEs})`}
                           title="Escuchar"
                           onClick={() => void playClip(line.audioUrl, line.textRu, playbackRate)}
                         >
@@ -632,11 +635,12 @@ export function ConversationalView({
               {activeUnit.chunks.map((chunk) => {
                 const recorderOpen = activeRecorderId === chunk.id;
                 return (
-                  <article key={chunk.id} className="surface-card chunk-card">
-                    <div className="row-between">
-                      <span className="badge">
-                        {chunk.voice === 'female_studio' ? 'Voz F estudio' : 'Voz M estudio'}
-                      </span>
+                  <article
+                    key={chunk.id}
+                    data-speaker={chunk.voice}
+                    className="surface-card chunk-card"
+                  >
+                    <div className="chunk-card-head">
                       <div className="row-wrap">
                         <button
                           type="button"
@@ -950,14 +954,13 @@ export function ConversationalView({
                 />
               </article>
 
-              <details key={`model-${activeTurn.id}`} className="disclosure disclosure-model">
+              <details
+                key={`model-${activeTurn.id}`}
+                data-speaker={activeTurn.modelReplySpeaker}
+                className="disclosure disclosure-model"
+              >
                 <summary>
-                  Respuesta modelo (
-                  {activeTurn.modelReplySpeaker === 'female_studio'
-                    ? 'Voz F estudio'
-                    : 'Voz M estudio'}
-                  )
-                  {respondedTurnIds[activeTurn.id] ? ' · Evaluado ✓' : ''}
+                  Respuesta modelo{respondedTurnIds[activeTurn.id] ? ' · Evaluado ✓' : ''}
                 </summary>
                 <div className="stack mt-sm">
                   <div className="row-wrap">

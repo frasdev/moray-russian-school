@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as fc from 'fast-check';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { Rating, State } from 'ts-fsrs';
 import {
   CONVERSATION_COMBINATOR,
@@ -34,6 +34,12 @@ import {
   selectDailyQueue,
 } from '../src/lib/fsrs';
 import { parseAndValidateBackup } from '../src/lib/db';
+import {
+  VOICE_RECORDING_CONSTRAINTS,
+  acquireMicStream,
+  releaseMicLease,
+  releaseWarmMicStream,
+} from '../src/lib/mic';
 import { computeRealMetrics } from '../src/lib/metrics';
 import {
   buildTutorSystemPrompt,
@@ -504,6 +510,7 @@ describe('Conversational curriculum integrity & 182 audio MP3s', () => {
 
     for (const unit of CONVERSATION_UNITS) {
       for (const line of unit.dialogue) {
+        expect(line.speakerNameEs.trim().length).toBeGreaterThan(0);
         seenAudioUrls.add(line.audioUrl);
         russianTexts.push(line.textRu);
       }
@@ -1143,5 +1150,146 @@ rl.on('line', () => {
     );
     expect(burst.some((r) => r.status === 429 && r.body.code === 'pronunciation_busy')).toBe(true);
     expect(burst.filter((r) => r.status === 200)).toHaveLength(8);
+  });
+});
+
+function createMockMediaStream() {
+  const trackState = {
+    readyState: 'live' as 'live' | 'ended',
+    stopped: 0,
+    listeners: new Map<string, Array<() => void>>(),
+  };
+  const track = {
+    get readyState() {
+      return trackState.readyState;
+    },
+    set readyState(val: 'live' | 'ended') {
+      trackState.readyState = val;
+    },
+    stop: vi.fn(() => {
+      trackState.stopped += 1;
+      trackState.readyState = 'ended';
+    }),
+    addEventListener: vi.fn((event: string, cb: () => void) => {
+      const list = trackState.listeners.get(event) ?? [];
+      list.push(cb);
+      trackState.listeners.set(event, list);
+    }),
+    emitEnded: () => {
+      trackState.readyState = 'ended';
+      for (const cb of trackState.listeners.get('ended') ?? []) cb();
+    },
+  };
+  const streamState = { active: true };
+  const stream = {
+    get active() {
+      return streamState.active;
+    },
+    set active(val: boolean) {
+      streamState.active = val;
+    },
+    getAudioTracks: () => [track],
+    getTracks: () => [track],
+  };
+  return {
+    stream: stream as unknown as MediaStream,
+    track,
+    setActive: (active: boolean) => {
+      streamState.active = active;
+    },
+  };
+}
+
+describe('Warm mic stream manager (src/lib/mic.ts)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    releaseWarmMicStream();
+  });
+
+  it('disables WebRTC DSP filters and forces mono in VOICE_RECORDING_CONSTRAINTS', () => {
+    expect(VOICE_RECORDING_CONSTRAINTS).toEqual({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1,
+      },
+    });
+  });
+
+  it('reuses the live warm MediaStream across consecutive sessions', async () => {
+    const mock1 = createMockMediaStream();
+    const mockGetUserMedia = vi.fn(async () => mock1.stream);
+
+    const first = await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    releaseMicLease(10_000);
+    const second = await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    releaseMicLease(10_000);
+
+    expect(first).toBe(mock1.stream);
+    expect(second).toBe(mock1.stream);
+    expect(mockGetUserMedia).toHaveBeenCalledTimes(1);
+    expect(mockGetUserMedia).toHaveBeenCalledWith(VOICE_RECORDING_CONSTRAINTS);
+    expect(mock1.track.stop).not.toHaveBeenCalled();
+  });
+
+  it('stops tracks and clears warm stream once the idle timeout expires', async () => {
+    vi.useFakeTimers();
+    const mock1 = createMockMediaStream();
+    const mock2 = createMockMediaStream();
+    const mockGetUserMedia = vi
+      .fn<() => Promise<MediaStream>>()
+      .mockResolvedValueOnce(mock1.stream)
+      .mockResolvedValueOnce(mock2.stream);
+
+    await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    releaseMicLease(25);
+
+    expect(mock1.track.stop).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(25);
+    expect(mock1.track.stop).toHaveBeenCalledTimes(1);
+
+    const reacquired = await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    expect(reacquired).toBe(mock2.stream);
+    expect(mockGetUserMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it('acquires a fresh stream when the cached track ended or stream became inactive', async () => {
+    const mock1 = createMockMediaStream();
+    const mock2 = createMockMediaStream();
+    const mock3 = createMockMediaStream();
+    const mockGetUserMedia = vi
+      .fn<() => Promise<MediaStream>>()
+      .mockResolvedValueOnce(mock1.stream)
+      .mockResolvedValueOnce(mock2.stream)
+      .mockResolvedValueOnce(mock3.stream);
+
+    await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    releaseMicLease(10_000);
+
+    mock1.track.emitEnded();
+    const afterEnded = await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    expect(afterEnded).toBe(mock2.stream);
+    releaseMicLease(10_000);
+
+    mock2.setActive(false);
+    const afterInactive = await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    expect(afterInactive).toBe(mock3.stream);
+    expect(mockGetUserMedia).toHaveBeenCalledTimes(3);
+  });
+
+  it('falls back once to { audio: true } when OverconstrainedError is thrown', async () => {
+    const mock1 = createMockMediaStream();
+    const overconstrained = new Error('Unsupported constraints');
+    overconstrained.name = 'OverconstrainedError';
+    const mockGetUserMedia = vi
+      .fn<(constraints: MediaStreamConstraints) => Promise<MediaStream>>()
+      .mockRejectedValueOnce(overconstrained)
+      .mockResolvedValueOnce(mock1.stream);
+
+    const stream = await acquireMicStream({ getUserMedia: mockGetUserMedia });
+    expect(stream).toBe(mock1.stream);
+    expect(mockGetUserMedia).toHaveBeenNthCalledWith(1, VOICE_RECORDING_CONSTRAINTS);
+    expect(mockGetUserMedia).toHaveBeenNthCalledWith(2, { audio: true });
   });
 });

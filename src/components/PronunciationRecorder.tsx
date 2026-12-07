@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { playRussianClip, stopActiveAudio } from '../lib/audio';
+import { acquireMicStream, releaseMicLease } from '../lib/mic';
 import { MicIcon, RetryIcon, SpeakerIcon, StopIcon } from './Icons';
 
 interface WordFeedbackItem {
@@ -76,7 +77,7 @@ export function PronunciationRecorder({
   onEvaluated,
 }: PronunciationRecorderProps) {
   const [health, setHealth] = useState<PronunciationHealth | null>(null);
-  const [recState, setRecState] = useState<'idle' | 'recording' | 'recorded'>('idle');
+  const [recState, setRecState] = useState<'idle' | 'starting' | 'recording' | 'recorded'>('idle');
   const [elapsedSec, setElapsedSec] = useState(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -88,13 +89,18 @@ export function PronunciationRecorder({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const hasMicLeaseRef = useRef(false);
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<number | null>(null);
   const ownAudioRef = useRef<HTMLAudioElement | null>(null);
   const recordedUrlRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
   const startingRef = useRef(false);
+  const meterFillRef = useRef<HTMLDivElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const audioSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -120,6 +126,85 @@ export function PronunciationRecorder({
     }
   };
 
+  const releaseLeaseOnce = () => {
+    if (hasMicLeaseRef.current) {
+      hasMicLeaseRef.current = false;
+      releaseMicLease();
+    }
+  };
+
+  const stopMeter = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (audioSourceRef.current) {
+      try {
+        audioSourceRef.current.disconnect();
+      } catch {
+        // Ignore disconnect errors during teardown
+      }
+      audioSourceRef.current = null;
+    }
+    if (analyserRef.current) {
+      try {
+        analyserRef.current.disconnect();
+      } catch {
+        // Ignore disconnect errors during teardown
+      }
+      analyserRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+    if (meterFillRef.current) {
+      meterFillRef.current.style.transform = 'scaleX(0.06)';
+    }
+  };
+
+  const startMeter = (stream: MediaStream) => {
+    stopMeter();
+    try {
+      const AudioCtx =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => undefined);
+      }
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      audioCtxRef.current = ctx;
+      audioSourceRef.current = source;
+      analyserRef.current = analyser;
+
+      const data = new Uint8Array(analyser.fftSize);
+      const tick = () => {
+        if (!mountedRef.current || !analyserRef.current) return;
+        analyserRef.current.getByteTimeDomainData(data);
+        let sumSq = 0;
+        for (let i = 0; i < data.length; i += 1) {
+          const norm = (data[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / data.length);
+        const scale = Math.min(1, Math.max(0.06, rms * 4.5));
+        if (meterFillRef.current) {
+          meterFillRef.current.style.transform = `scaleX(${scale.toFixed(3)})`;
+        }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      stopMeter();
+    }
+  };
+
   const stopOwnPlayback = () => {
     if (ownAudioRef.current) {
       ownAudioRef.current.pause();
@@ -134,13 +219,12 @@ export function PronunciationRecorder({
     return () => {
       mountedRef.current = false;
       stopTimer();
+      stopMeter();
       stopOwnPlayback();
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
       }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-      }
+      releaseLeaseOnce();
       if (recordedUrlRef.current) {
         URL.revokeObjectURL(recordedUrlRef.current);
       }
@@ -175,17 +259,20 @@ export function PronunciationRecorder({
       typeof MediaRecorder === 'undefined'
     ) {
       startingRef.current = false;
+      setRecState('idle');
       setErrorMsg('Tu navegador no admite grabación de micrófono (MediaRecorder).');
       return;
     }
 
+    setRecState('starting');
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await acquireMicStream();
+      hasMicLeaseRef.current = true;
       if (!mountedRef.current) {
-        stream.getTracks().forEach((t) => t.stop());
+        releaseLeaseOnce();
         return;
       }
-      streamRef.current = stream;
       const chosenMime = pickSupportedMimeType();
       const recorder = chosenMime
         ? new MediaRecorder(stream, { mimeType: chosenMime })
@@ -201,8 +288,9 @@ export function PronunciationRecorder({
 
       recorder.onstop = () => {
         stopTimer();
-        stream.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
+        stopMeter();
+        releaseLeaseOnce();
+        mediaRecorderRef.current = null;
         if (!mountedRef.current) return;
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         if (recordedUrlRef.current) {
@@ -215,14 +303,20 @@ export function PronunciationRecorder({
         setRecState('recorded');
       };
 
-      recorder.start();
+      recorder.start(200);
+      startMeter(stream);
       setElapsedSec(0);
       setRecState('recording');
       timerRef.current = window.setInterval(() => {
         setElapsedSec((prev) => prev + 1);
       }, 1000);
     } catch (err) {
+      stopTimer();
+      stopMeter();
+      releaseLeaseOnce();
+      mediaRecorderRef.current = null;
       if (!mountedRef.current) return;
+      setRecState('idle');
       const isDenied =
         err instanceof DOMException &&
         (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
@@ -319,9 +413,14 @@ export function PronunciationRecorder({
       {targetLabel && <span className="muted">{targetLabel}</span>}
       <div className="row-wrap">
         {recState === 'recording' && (
-          <span className="badge badge-danger" aria-live="polite">
-            ● Grabando {formatTimer(elapsedSec)}
-          </span>
+          <>
+            <span className="badge badge-danger" aria-live="polite">
+              ● Grabando {formatTimer(elapsedSec)}
+            </span>
+            <div className="mic-meter" aria-hidden="true">
+              <div ref={meterFillRef} className="mic-meter-fill" />
+            </div>
+          </>
         )}
         {targetAudioUrl && (
           <>
@@ -352,13 +451,14 @@ export function PronunciationRecorder({
           </>
         )}
 
-        {recState === 'idle' && (
+        {(recState === 'idle' || recState === 'starting') && (
           <button
             type="button"
             className="btn btn-primary btn-compact"
+            disabled={recState === 'starting'}
             onClick={() => void startRecording()}
           >
-            <MicIcon /> Grabar mi voz
+            <MicIcon /> {recState === 'starting' ? 'Activando micro…' : 'Grabar mi voz'}
           </button>
         )}
 

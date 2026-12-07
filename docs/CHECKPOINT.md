@@ -39,6 +39,10 @@
   - `src/types.ts`, `src/data/conversations.ts`, `src/components/ConversationalView.tsx`, `src/styles/app.css` y `src/components/TodayDashboard.tsx`: las **85** piezas en los **16** retos del Constructor incorporan `audioUrl` con la voz del reto (`female_studio` o `male_studio`, cero reutilización de `cyr-*`; **77** URLs únicas de pieza incluyendo **3** reutilizaciones de estudio y **74** clips nuevos `conv-tile-01..74.mp3`), totalizando **182** clips conversacionales únicos.
   - Al tocar una pieza en `.tile-bank` se reproduce su clip y se coloca en `.tile-slot`; pulsar en `.tile-slot` la retira sin reproducir; `Limpiar` vacía la frase y detiene audio; `playClip` limpia `audioNote` en `cached_f5_tts`/`aborted` y solo muestra `.notice` ante avisos reales (evitando CLS); único `<button>` por pieza con `SpeakerIcon` decorativo (`aria-hidden="true"`, `.tile-head`).
   - Relevo aprobado por cuota de Claude 5.5 (Respaldo 1): `claude-sonnet-5-5` generó los `74/74` clips `conv-tile-*.mp3` y el borrador de código antes de agotar cuota; `antigravity` / `gemini-4-hydrogen` (`--effort high`) completó la auditoría acústica, verificación de accesibilidad/conteo y documentación.
+- **Micrófono cálido y captura sin DSP WebRTC (`PronunciationRecorder`):**
+  - `src/lib/mic.ts`, `src/components/PronunciationRecorder.tsx`, `src/styles/app.css` y `tests/domain.test.ts` — reutilización de `MediaStream` cálido (`DEFAULT_MIC_IDLE_MS = 45_000`, limpieza en `pagehide`/`visibilitychange`), restricciones mono crudas (`echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: false`, `channelCount: 1` con respaldo `{ audio: true }`), estado inmediato `Activando micro…`, `recorder.start(200)` y medidor RMS `.mic-meter` vía `AnalyserNode` (`@media (prefers-reduced-motion: reduce)`), tras verificar `Voice Clarity` desactivado (`Disable_SysFx = 1`) en Logitech G435 bajo Windows.
+- **Diálogo natural en Unidad 2 y UI bilingüe de hablantes:**
+  - `src/data/conversations.ts`, `scripts/tts/corpus_manifest.json`, `public/audio/corpus/conv-u2-d1.mp3`, `public/audio/corpus/conv-u2-d2.mp3`, `src/types.ts`, `src/components/ConversationalView.tsx` y `src/styles/app.css` — `conv-u2-d1` y `conv-u2-d2` regenerados en RTX 4060 Ti + corrección en `conv-u4-d4`; hablantes codificados por color en UI bilingüe (sin círculos `.speaker-avatar` ni etiquetas `Voz F/M`) y centrado móvil `.btn-icon.btn-choice`.
 - **Documentación clone-ready, colaboración y seguridad:**
   - `README.md` — Guía en español del repositorio (`~9.10 MiB` en disco frente a `~7.3 GiB` locales ignorados, **276** MP3 offline: `273` corpus + `3` muestras), inicio rápido offline (`npm install && npm run dev`), enlaces verificados a `openai/whisper-small`, `Misha24-10/F5-TTS_RUSSIAN`, PyTorch, FFmpeg y MiniMax, tabla de licencias de voces y enlace a políticas de colaboración/seguridad.
   - `CONTRIBUTING.md` y `SECURITY.md` — Política estricta **Solo Issues** (sin PRs externos) y canal privado vía **GitHub Security Advisories / Private vulnerability reporting**.
@@ -54,8 +58,8 @@
 ---
 
 ## 4. Instantánea de verificación (tras las últimas ediciones)
-- **Tests automatizados (`npm test`):** `tests/domain.test.ts` → **28/28 en verde** (`0` omitidos; incluye verificación de las 85 piezas, 182 clips conversacionales únicos en disco `> 1000 B`, cero `cyr-*` y 8 propiedades/regresiones `fast-check`).
-- **Typecheck y build (`npm run build`):** `tsc -b && vite build` → **salida `0`** (`84` módulos transformados).
+- **Tests automatizados (`npm test`):** `tests/domain.test.ts` → **33/33 en verde** (`0` omitidos; incluye verificación de las 85 piezas, 182 clips conversacionales únicos en disco `> 1000 B`, cero `cyr-*`, 8 propiedades/regresiones `fast-check` y 5 pruebas del gestor de micrófono cálido `src/lib/mic.ts`).
+- **Typecheck y build (`npm run build`):** `tsc -b && vite build` → **salida `0`** (`85` módulos transformados).
 - **Control acústico `conv-tile-01..74.mp3` (FFmpeg PCM 24 kHz):** **74/74 en verde** (`0` fallos con umbral `voiced_span >= 0.12 s` y `peak >= 0.15`; clips más breves como `пью.` `0.256 s`/`0.498`, `до.` `0.274 s`/`0.672`, `в.` `0.281 s`/`0.448`, `из.` `0.309 s`/`0.378`, `Я.` `0.317 s`/`0.570` y `0.357 s`/`0.636`).
 - **Higiene `.gitignore` (`git check-ignore`):** `.env`, `.env.local`, `scripts/tts/.venv`, `scripts/tts/models`, `node_modules` y `dist` verificados como ignorados; `git check-ignore .env.example` devuelve salida `1` (no ignorado).
 - **Validación YAML (`PyYAML`):** `.github/ISSUE_TEMPLATE/config.yml`, `bug_report.yml`, `suggestion.yml` y `.github/workflows/close-external-prs.yml` validados sin tabulaciones y con esquema correcto.
@@ -63,6 +67,7 @@
 - **Auditoría independiente en navegador integrado de Orca (`UX Wave 4` y `4C`, `http://localhost:5173/`):** `PASS` (`0 HIGH`, `0 MEDIUM`), 11 capturas comparadas en `1440×900` y `390×844`, `0` errores de consola y `0` fallos de red (`291` peticiones), más validación manual en vivo por el usuario ("todo en orden").
 - **Auditoría visual/navegador independiente (Constructor con audio, `http://localhost:5173/`):** **`PASS`** en `1440×900` y `390×844` (claro/oscuro), con `0` errores de consola/red y `0` salto CLS.
 - **Verificación de piezas y audio en vivo:** cargas `206`/`200` incluyendo la pieza monoletra `в` (`conv-tile-42`), con alineación centrada de iconos (`iconYCenterDiff=0`).
+- **Auditoría en navegador (Micrófono cálido + Unidad 2 + UI de hablantes):** `PASS` en escritorio y móvil, tras lo cual se aplicó el ajuste `.btn-icon.btn-choice` y se revalidaron `npm test` (`33/33`) y `npm run build` (`0`).
 - **Deuda menor no bloqueante:** orden CSS de `.row-wrap` (`.hide-sm` en leyenda de hablantes móvil) dejado sin cambio extra al quedar Turno 1 íntegro dentro de `844 px`.
 
 ---

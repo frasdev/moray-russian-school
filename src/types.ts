@@ -219,6 +219,7 @@ export interface ConversationDialogueLine {
   id: string;
   speaker: ConversationVoice;
   speakerName: string;
+  speakerNameEs: string;
   textRu: string;
   pronEs: string;
   translationEs: string;
