@@ -1,26 +1,32 @@
 import argparse
 import difflib
+from functools import lru_cache
+import importlib.util
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import librosa
 import numpy as np
 import soundfile as sf
-import torch
-
-os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
 
 ROOT = Path(__file__).resolve().parents[2]
 HF_CACHE_DIR = ROOT / "scripts" / "tts" / "models" / "hf_cache"
 MODEL_ID = "openai/whisper-small"
+ONNX_MODEL_ID = "onnx-community/whisper-small"
 TARGET_SR = 16000
+TARGET_MFCC_CACHE_MAXSIZE = 128
+
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+os.environ.setdefault("HF_HUB_CACHE", str(HF_CACHE_DIR))
+os.environ.setdefault("HF_HOME", str(HF_CACHE_DIR.parent))
 
 
 def normalize_ru(text: str) -> str:
@@ -89,31 +95,61 @@ def extract_mfcc_features(samples: np.ndarray, sr: int) -> np.ndarray | None:
     return np.nan_to_num(feats, nan=0.0, posinf=0.0, neginf=0.0)
 
 
+@lru_cache(maxsize=TARGET_MFCC_CACHE_MAXSIZE)
+def _load_target_acoustic_cached(
+    real_path: str,
+    mtime_ns: int,
+    file_size: int,
+) -> tuple[float, np.ndarray] | None:
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            target_wav = Path(td) / "target_16k.wav"
+            target_samples, sr = decode_to_wav16k(Path(real_path), target_wav)
+    except (subprocess.CalledProcessError, OSError, RuntimeError, sf.SoundFileError):
+        return None
+    _, target_voiced_sec = measure_speech_activity(target_samples, sr)
+    if target_voiced_sec <= 0.05:
+        return None
+    t_feats = extract_mfcc_features(target_samples, sr)
+    if t_feats is None or t_feats.shape[1] < 2:
+        return None
+    t_norms = np.linalg.norm(t_feats, axis=0)
+    t_feats = t_feats[:, t_norms > 1e-8]
+    if t_feats.shape[1] < 2:
+        return None
+    t_feats = np.ascontiguousarray(t_feats)
+    t_feats.flags.writeable = False
+    return target_voiced_sec, t_feats
+
+
 def compute_acoustic_metrics(
     user_samples: np.ndarray,
     user_voiced_sec: float,
     target_audio_path: Path,
     tmp_dir: Path,
 ) -> dict[str, Any] | None:
-    target_wav = tmp_dir / "target_16k.wav"
-    target_samples, sr = decode_to_wav16k(target_audio_path, target_wav)
-    _, target_voiced_sec = measure_speech_activity(target_samples, sr)
-    if target_voiced_sec <= 0.05:
+    try:
+        real_path = os.path.realpath(target_audio_path)
+        st = os.stat(real_path)
+    except OSError:
         return None
+    if not stat.S_ISREG(st.st_mode) or st.st_size == 0:
+        return None
+    cached = _load_target_acoustic_cached(real_path, st.st_mtime_ns, st.st_size)
+    if cached is None:
+        return None
+    target_voiced_sec, t_feats = cached
 
     u_feats = extract_mfcc_features(user_samples, TARGET_SR)
-    t_feats = extract_mfcc_features(target_samples, sr)
-    if u_feats is None or t_feats is None:
+    if u_feats is None:
         return None
     if u_feats.shape[0] != t_feats.shape[0] or u_feats.shape[1] < 2 or t_feats.shape[1] < 2:
         return None
 
     # Ensure zero-norm columns do not yield NaN cosine distances.
     u_norms = np.linalg.norm(u_feats, axis=0)
-    t_norms = np.linalg.norm(t_feats, axis=0)
     u_feats = u_feats[:, u_norms > 1e-8]
-    t_feats = t_feats[:, t_norms > 1e-8]
-    if u_feats.shape[1] < 2 or t_feats.shape[1] < 2:
+    if u_feats.shape[1] < 2:
         return None
 
     dist_mat, wp = librosa.sequence.dtw(X=u_feats, Y=t_feats, metric="cosine")
@@ -243,11 +279,17 @@ def build_verdict_and_tip(
     return verdict, ". ".join(tips) + "."
 
 
-class WhisperEvaluator:
+class AsrBackend(Protocol):
+    def transcribe_ru(self, samples: np.ndarray) -> str: ...
+
+
+class TransformersWhisperBackend:
     def __init__(self) -> None:
+        import torch
         from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
         from transformers.utils import logging as hf_logging
 
+        self._torch = torch
         hf_logging.set_verbosity_error()
         HF_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -258,7 +300,6 @@ class WhisperEvaluator:
             MODEL_ID,
             cache_dir=str(HF_CACHE_DIR),
             dtype=self.dtype,
-            low_cpu_mem_usage=True,
         )
         self.model.to(self.device)
         self.model.eval()
@@ -266,13 +307,60 @@ class WhisperEvaluator:
     def transcribe_ru(self, samples: np.ndarray) -> str:
         inputs = self.processor(samples, sampling_rate=TARGET_SR, return_tensors="pt")
         input_features = inputs.input_features.to(device=self.device, dtype=self.dtype)
-        with torch.no_grad():
+        with self._torch.no_grad():
             generated_ids = self.model.generate(
                 input_features=input_features,
                 language="russian",
                 task="transcribe",
             )
         return self.processor.batch_decode(generated_ids, skip_special_tokens=True)[0].strip()
+
+
+class OnnxWhisperBackend:
+    def __init__(self, quantization: str | None = None) -> None:
+        import onnx_asr
+
+        HF_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        raw_quant = (quantization or os.environ.get("MORAY_ASR_QUANTIZATION") or "int8").strip().lower()
+        if raw_quant in ("fp32", "none", ""):
+            resolved_quant: str | None = None
+        elif raw_quant == "int8":
+            resolved_quant = "int8"
+        else:
+            raise ValueError(f"Unsupported ONNX quantization: {raw_quant}")
+
+        self.quantization = resolved_quant or "fp32"
+        self.model = onnx_asr.load_model(
+            ONNX_MODEL_ID,
+            quantization=resolved_quant,
+            providers=["CPUExecutionProvider"],
+        )
+
+    def transcribe_ru(self, samples: np.ndarray) -> str:
+        pcm = np.asarray(samples, dtype=np.float32).reshape(-1)
+        return str(self.model.recognize(pcm, sample_rate=TARGET_SR, language="ru")).strip()
+
+
+def resolve_asr_backend_name(requested: str | None = None) -> str:
+    raw = (requested or os.environ.get("MORAY_ASR_BACKEND") or "auto").strip().lower()
+    if raw == "auto":
+        return "whisper-onnx" if importlib.util.find_spec("onnx_asr") is not None else "whisper-transformers"
+    if raw in ("whisper-onnx", "whisper-transformers"):
+        return raw
+    raise ValueError(f"Unsupported ASR backend: {raw}")
+
+
+class WhisperEvaluator:
+    def __init__(self, backend: str | None = None, quantization: str | None = None) -> None:
+        self.backend_name = resolve_asr_backend_name(backend)
+        self.backend_impl: AsrBackend
+        if self.backend_name == "whisper-onnx":
+            self.backend_impl = OnnxWhisperBackend(quantization=quantization)
+        else:
+            self.backend_impl = TransformersWhisperBackend()
+
+    def transcribe_ru(self, samples: np.ndarray) -> str:
+        return self.backend_impl.transcribe_ru(samples)
 
     def evaluate(
         self,
@@ -340,6 +428,18 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Evaluador local de pronunciación rusa (Whisper + MFCC-DTW).")
     parser.add_argument("--server", action="store_true", help="Modo servidor persistente JSON por stdin/stdout.")
+    parser.add_argument(
+        "--backend",
+        choices=["auto", "whisper-onnx", "whisper-transformers"],
+        default=None,
+        help="Backend ASR (auto, whisper-onnx o whisper-transformers).",
+    )
+    parser.add_argument(
+        "--quantization",
+        choices=["int8", "fp32"],
+        default=None,
+        help="Cuantización ONNX (int8 o fp32).",
+    )
     parser.add_argument("--audio", type=str, help="Ruta al archivo de audio grabado.")
     parser.add_argument("--target-text", type=str, help="Texto ruso objetivo.")
     parser.add_argument("--target-audio", type=str, default=None, help="Audio de referencia opcional.")
@@ -348,7 +448,7 @@ def main() -> None:
     real_stdout = sys.stdout
     sys.stdout = sys.stderr
 
-    evaluator = WhisperEvaluator()
+    evaluator = WhisperEvaluator(backend=args.backend, quantization=args.quantization)
 
     if args.server:
         for raw_line in sys.stdin:

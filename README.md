@@ -11,7 +11,7 @@ Incluye **Fase 0** (aprendizaje y discriminación de cirílico), **discriminaci�
 | Alcance | Contenido | Tamaño aprox. |
 | --- | --- | --- |
 | **Incluido tras `git clone`** | Código fuente (`src/`, `server/`, `tests/`), **276 clips MP3 pre-generados** en `public/audio/` (`273` en `public/audio/corpus/` + `3` muestras en `public/audio/samples/`, `~6.90 MiB` — funciona 100 % offline sin Python ni GPU), **4 voces de referencia** en `scripts/tts/voices/` (`~1.13 MiB`) y documentación en `docs/` | `~9.10 MiB` |
-| **Excluido por `.gitignore` (nunca se sube)** | `node_modules/`, `dist/`, `.env`, `.env.local`, `.env.*.local`, `scripts/tts/.venv/`, `scripts/tts/models/`, `__pycache__/`, `*.pyc`, `.vite/`, `tsconfig.tsbuildinfo` | `~7.3 GiB` locales |
+| **Excluido por `.gitignore` (nunca se sube)** | `node_modules/`, `dist/`, `.env`, `.env.local`, `.env.*.local`, `scripts/tts/.venv-eval/`, `scripts/tts/.venv-tts/`, `scripts/tts/.venv/`, `scripts/tts/models/`, `__pycache__/`, `*.pyc`, `.vite/`, `tsconfig.tsbuildinfo` | `~0.65 GiB` solo eval (`~7.3 GiB` con F5/PyTorch) |
 
 > **Fuente de verdad lingüística:** [`docs/research/03-gemini-analysis-and-blueprint.md`](docs/research/03-gemini-analysis-and-blueprint.md) es el documento normativo del currículo. Los borradores históricos `01` y `02` contienen errores ya corregidos en `03` y no deben usarse como referencia normativa.
 
@@ -41,27 +41,22 @@ npm run build
 
 | Módulo opcional | Modelo / Software oficial | Destino local | Notas |
 | --- | --- | --- | --- |
-| **Evaluación de pronunciación (`Whisper + MFCC-DTW`)** | [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) (`~926 MiB`, licencia MIT) | `scripts/tts/models/hf_cache/` | Descarga automática al evaluar la primera grabación vía `/api/pronunciation` (GPU NVIDIA CUDA en `float16` o CPU en `float32`). |
+| **Evaluación de pronunciación (`Whisper ONNX / Whisper + MFCC-DTW`)** | [`onnx-community/whisper-small`](https://huggingface.co/onnx-community/whisper-small) (`~238.6 MiB` INT8 via `onnx-asr`, CPU sin PyTorch) o [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) (`~922 MiB`, tarjeta HF Apache-2.0 / Whisper MIT) | `scripts/tts/models/hf_cache/` | Descarga automática al evaluar la primera grabación vía `/api/pronunciation`; el worker se detiene tras 10 min de inactividad. |
 | **Síntesis TTS rusa con acento explícito (regenerar/ampliar MP3)** | [`Misha24-10/F5-TTS_RUSSIAN`](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN) (`~1.26 GiB`) | `scripts/tts/models/` | Descarga automática de [`F5TTS_v1_Base_v2/model_last_inference.safetensors`](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN/blob/main/F5TTS_v1_Base_v2/model_last_inference.safetensors) y [`F5TTS_v1_Base/vocab.txt`](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN/blob/main/F5TTS_v1_Base/vocab.txt). Requiere GPU NVIDIA CUDA. |
-| **Entorno Python 3.12 + PyTorch + FFmpeg** | [PyTorch Get Started](https://pytorch.org/get-started/locally/) y [FFmpeg](https://ffmpeg.org/download.html) | `scripts/tts/.venv/` | Probado con Python 3.12.13, `torch 2.14.1+cu126`, `torchaudio 2.11.0+cu126` y `ffmpeg` en `PATH`. |
+| **Entorno Python 3.12 + FFmpeg** | [onnx-asr](https://github.com/istupakov/onnx-asr) (diario, sin PyTorch) o [PyTorch](https://pytorch.org/get-started/locally/) (autoría F5-TTS) y [FFmpeg](https://ffmpeg.org/download.html) | `scripts/tts/.venv-eval/` (o `.venv-tts/` / `.venv`) | Evaluador ligero sin PyTorch (`requirements-eval.txt`) y entorno opcional F5-TTS (`requirements-tts.txt`, `torch 2.14.1+cu126`). |
 | **Tutor IA interactivo (MiniMax API)** | [MiniMax Platform](https://platform.minimax.io/) | `.env.local` (gitignoreado) | Copia `.env.example` a `.env.local` y define `MINIMAX_API_KEY` (`MINIMAX_BASE_URL=https://api.minimax.io/anthropic`, `MINIMAX_MODEL=MiniMax-M3.1-Flash`). `server/tutorProxy.ts` actúa como proxy local y nunca expone la clave al navegador. |
 
-### Instalación del entorno Python opcional (`scripts/tts/.venv`)
+### Instalación del entorno Python opcional (`scripts/tts/.venv-eval` y `.venv-tts`)
 
-`server/pronunciationProxy.ts` detecta automáticamente el intérprete exactamente en `scripts/tts/.venv/Scripts/python.exe` (Windows) o `scripts/tts/.venv/bin/python` (Linux/macOS):
+`server/pronunciationProxy.ts` detecta automáticamente `scripts/tts/.venv-eval/Scripts/python.exe` (Windows) o `scripts/tts/.venv-eval/bin/python` (Linux/macOS), y usa `scripts/tts/.venv/` como respaldo legado:
 
 ```powershell
-# 1. Crear el venv exactamente en scripts/tts/.venv (Python 3.12)
-py -3.12 -m venv scripts/tts/.venv
-
-# 2. Instalar torch y torchaudio según tu GPU o CPU desde https://pytorch.org/get-started/locally/
-scripts\tts\.venv\Scripts\python.exe -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
-
-# 3. Instalar dependencias del evaluador/generador (con pip o uv pip install)
-scripts\tts\.venv\Scripts\python.exe -m pip install -r scripts/tts/requirements.txt
+# Evaluación diaria ligera sin PyTorch (recomendado, Python 3.12 + onnx-asr)
+uv venv scripts/tts/.venv-eval --python 3.12
+uv pip install --python scripts/tts/.venv-eval/Scripts/python.exe -r scripts/tts/requirements-eval.txt
 ```
 
-Consulta [`scripts/tts/README.md`](scripts/tts/README.md) para ejecutar los scripts de generación o evaluación CLI.
+Para regenerar audios con F5-TTS en GPU CUDA, instala `torch` + `torchaudio` y `scripts/tts/requirements-tts.txt` en `scripts/tts/.venv-tts` (o `.venv`). Consulta [`scripts/tts/README.md`](scripts/tts/README.md) para ver los comandos completos.
 
 ---
 

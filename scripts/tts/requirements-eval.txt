@@ -1,0 +1,6 @@
+# Entorno ligero sin PyTorch para evaluación diaria de pronunciación (onnx-asr + MFCC-DTW)
+onnx-asr[cpu,hub]>=0.12.0
+librosa>=1.0.0
+soundfile>=0.14.0
+numpy>=2.0.0
+huggingface-hub>=1.0.0

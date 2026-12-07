@@ -13,6 +13,10 @@ const MAX_PENDING_QUEUE = 8;
 const ALLOWED_AUDIO_EXTS = new Set(['.mp3', '.wav', '.ogg', '.webm', '.m4a']);
 const COLD_TIMEOUT_MS = 90_000;
 const WARM_TIMEOUT_MS = 25_000;
+export const DEFAULT_IDLE_TTL_MS = 10 * 60_000;
+export const MAX_IDLE_TTL_MS = 2_147_483_647;
+
+export type AsrBackend = 'whisper-onnx' | 'whisper-transformers';
 
 export interface PronunciationRequestData {
   audioBuffer: Buffer;
@@ -35,20 +39,64 @@ function getRepoRoot(overrideRoot?: string): string {
   return overrideRoot ? path.resolve(overrideRoot) : process.cwd();
 }
 
-function getPythonExePath(repoRoot: string): string {
-  const winExe = path.join(repoRoot, 'scripts', 'tts', '.venv', 'Scripts', 'python.exe');
+function findVenvPython(repoRoot: string, venvName: string): string | null {
+  const winExe = path.join(repoRoot, 'scripts', 'tts', venvName, 'Scripts', 'python.exe');
   if (fs.existsSync(winExe)) return winExe;
-  return path.join(repoRoot, 'scripts', 'tts', '.venv', 'bin', 'python');
+  const posixExe = path.join(repoRoot, 'scripts', 'tts', venvName, 'bin', 'python');
+  if (fs.existsSync(posixExe)) return posixExe;
+  return null;
 }
 
-function isModelCached(repoRoot: string): boolean {
+function getPythonExePath(repoRoot: string): string {
+  return (
+    findVenvPython(repoRoot, '.venv-eval') ??
+    findVenvPython(repoRoot, '.venv') ??
+    path.join(
+      repoRoot,
+      'scripts',
+      'tts',
+      '.venv-eval',
+      process.platform === 'win32' ? 'Scripts' : 'bin',
+      process.platform === 'win32' ? 'python.exe' : 'python',
+    )
+  );
+}
+
+function getHfCacheEntries(repoRoot: string): string[] {
   const cacheDir = path.join(repoRoot, 'scripts', 'tts', 'models', 'hf_cache');
-  if (!fs.existsSync(cacheDir)) return false;
+  if (!fs.existsSync(cacheDir)) return [];
   try {
-    return fs.readdirSync(cacheDir).some((name) => name.includes('whisper-small'));
+    return fs.readdirSync(cacheDir);
   } catch {
-    return false;
+    return [];
   }
+}
+
+export function resolveAsrBackend(repoRoot: string): AsrBackend {
+  const envBackend = process.env.MORAY_ASR_BACKEND?.trim().toLowerCase();
+  if (envBackend === 'whisper-onnx' || envBackend === 'whisper-transformers') {
+    return envBackend;
+  }
+  if (findVenvPython(repoRoot, '.venv-eval') !== null) {
+    return 'whisper-onnx';
+  }
+  if (getHfCacheEntries(repoRoot).some((name) => name.includes('onnx-community--whisper-small'))) {
+    return 'whisper-onnx';
+  }
+  return 'whisper-transformers';
+}
+
+export function isModelCached(
+  repoRoot: string,
+  backend: AsrBackend = resolveAsrBackend(repoRoot),
+): boolean {
+  const entries = getHfCacheEntries(repoRoot);
+  if (backend === 'whisper-onnx') {
+    return entries.some((name) => name.includes('onnx-community--whisper-small'));
+  }
+  return entries.some(
+    (name) => name.includes('whisper-small') && !name.includes('onnx-community'),
+  );
 }
 
 let cachedFfmpegAvailable: boolean | null = null;
@@ -211,15 +259,64 @@ const worker: WorkerState = {
   lineWaiters: [],
 };
 
+let configuredIdleTtlMs = DEFAULT_IDLE_TTL_MS;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function setPronunciationIdleTtlMs(ms: number): void {
+  if (!Number.isFinite(ms) || ms <= 0) {
+    throw new RangeError('Idle TTL must be a finite positive number.');
+  }
+  configuredIdleTtlMs = Math.min(MAX_IDLE_TTL_MS, Math.max(1, Math.floor(ms)));
+}
+
+function clearIdleTimer(): void {
+  if (idleTimer !== null) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+}
+
+function armIdleTimer(expectedProc: ChildProcessWithoutNullStreams): void {
+  clearIdleTimer();
+  if (
+    worker.proc !== expectedProc ||
+    worker.loading ||
+    worker.pendingCount > 0 ||
+    worker.lineWaiters.length > 0
+  ) {
+    return;
+  }
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (
+      worker.proc !== expectedProc ||
+      worker.loading ||
+      worker.pendingCount > 0 ||
+      worker.lineWaiters.length > 0
+    ) {
+      return;
+    }
+    resetWorker(new Error('Evaluador detenido por inactividad.'), expectedProc, {
+      graceful: true,
+    });
+  }, configuredIdleTtlMs);
+  idleTimer.unref();
+}
+
 function formatWorkerError(baseMessage: string): string {
   const tail = worker.stderrLines.slice(-5).join(' | ');
   return tail ? `${baseMessage} (${tail})` : baseMessage;
 }
 
-function resetWorker(err?: Error, expectedProc?: ChildProcessWithoutNullStreams): void {
+function resetWorker(
+  err?: Error,
+  expectedProc?: ChildProcessWithoutNullStreams,
+  opts?: { graceful?: boolean },
+): void {
   if (expectedProc && worker.proc !== expectedProc) {
     return;
   }
+  clearIdleTimer();
   const waiters = worker.lineWaiters.splice(0, worker.lineWaiters.length);
   for (const w of waiters) {
     w.reject(err ?? new Error(formatWorkerError('El proceso evaluador de pronunciación se cerró inesperadamente.')));
@@ -235,13 +332,16 @@ function resetWorker(err?: Error, expectedProc?: ChildProcessWithoutNullStreams)
     } catch {
       // stdin already closed
     }
-    procToStop.kill();
+    if (!opts?.graceful) {
+      procToStop.kill();
+    }
     const forceKillTimer = setTimeout(() => {
       if (procToStop.exitCode === null && procToStop.signalCode === null) {
-        procToStop.kill('SIGKILL');
+        procToStop.kill(opts?.graceful ? undefined : 'SIGKILL');
       }
     }, 2000);
     forceKillTimer.unref();
+    procToStop.once('exit', () => clearTimeout(forceKillTimer));
   }
   worker.proc = null;
   worker.warm = false;
@@ -249,16 +349,35 @@ function resetWorker(err?: Error, expectedProc?: ChildProcessWithoutNullStreams)
 }
 
 export function shutdownPronunciationWorker(): void {
-  resetWorker(new Error('Servidor Vite detenido.'));
+  resetWorker(new Error('Servidor Vite detenido.'), undefined, { graceful: true });
 }
 
 function ensureWorker(repoRoot: string): ChildProcessWithoutNullStreams {
+  clearIdleTimer();
   if (worker.proc && !worker.proc.killed) {
     return worker.proc;
   }
 
   const pythonExe = getPythonExePath(repoRoot);
   const scriptPath = path.join(repoRoot, 'scripts', 'tts', 'eval_pronunciation.py');
+  const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    PYTHONUTF8: '1',
+    PYTHONIOENCODING: 'utf-8',
+  };
+  const rawBackend = process.env.MORAY_ASR_BACKEND?.trim().toLowerCase();
+  if (rawBackend === 'whisper-onnx' || rawBackend === 'whisper-transformers') {
+    childEnv.MORAY_ASR_BACKEND = rawBackend;
+  } else {
+    delete childEnv.MORAY_ASR_BACKEND;
+  }
+  const rawQuant = process.env.MORAY_ASR_QUANTIZATION?.trim().toLowerCase();
+  if (rawQuant === 'int8' || rawQuant === 'fp32' || rawQuant === 'none') {
+    childEnv.MORAY_ASR_QUANTIZATION = rawQuant;
+  } else {
+    delete childEnv.MORAY_ASR_QUANTIZATION;
+  }
+
   worker.loading = true;
   worker.warm = false;
   worker.stderrLines = [];
@@ -266,11 +385,7 @@ function ensureWorker(repoRoot: string): ChildProcessWithoutNullStreams {
   const proc = spawn(pythonExe, [scriptPath, '--server'], {
     cwd: repoRoot,
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      PYTHONUTF8: '1',
-      PYTHONIOENCODING: 'utf-8',
-    },
+    env: childEnv,
   });
   const rl = readline.createInterface({ input: proc.stdout });
   const stderrRl = readline.createInterface({ input: proc.stderr });
@@ -368,19 +483,23 @@ export function getPronunciationHealth(options?: PronunciationHealthOptions) {
   const repoRoot = getRepoRoot(options?.repoRoot);
   const pythonAvailable = fs.existsSync(getPythonExePath(repoRoot));
   const ffmpegAvailable = options?.ffmpegAvailable ?? checkFfmpegAvailable();
-  const modelCached = isModelCached(repoRoot);
+  const backend = resolveAsrBackend(repoRoot);
+  const modelLabel = backend === 'whisper-onnx' ? 'Whisper ONNX local' : 'Whisper local';
+  const modelRepoId =
+    backend === 'whisper-onnx' ? 'onnx-community/whisper-small' : 'openai/whisper-small';
+  const modelCached = isModelCached(repoRoot, backend);
   const ready = pythonAvailable && ffmpegAvailable && worker.warm;
   const loading = worker.loading;
 
-  let messageEs = 'Evaluador local Whisper listo.';
+  let messageEs = `Evaluador ${modelLabel} listo.`;
   if (!pythonAvailable || !ffmpegAvailable) {
-    messageEs = 'Falta Python (.venv) o ffmpeg para evaluar pronunciación en local.';
+    messageEs = 'Falta Python (.venv-eval / .venv) o ffmpeg para evaluar pronunciación en local.';
   } else if (loading) {
-    messageEs = 'Cargando modelo local Whisper en GPU/CPU...';
+    messageEs = `Cargando ${modelLabel}...`;
   } else if (!worker.warm) {
     messageEs = modelCached
-      ? 'Modelo Whisper en caché local; se iniciará al evaluar la primera grabación.'
-      : 'Evaluador disponible; la primera grabación descargará openai/whisper-small en caché local.';
+      ? `${modelLabel} en caché local; se iniciará al evaluar la primera grabación.`
+      : `Evaluador disponible; la primera grabación descargará ${modelRepoId} en caché local.`;
   }
 
   return {
@@ -390,6 +509,8 @@ export function getPronunciationHealth(options?: PronunciationHealthOptions) {
     pythonAvailable,
     ffmpegAvailable,
     modelCached,
+    backend,
+    modelLabel,
     messageEs,
   };
 }
@@ -421,7 +542,7 @@ export async function handlePronunciationRequest(
       body: {
         ok: false,
         code: 'pronunciation_unavailable',
-        message: 'Falta Python (.venv) o ffmpeg en el sistema para evaluar pronunciación.',
+        message: 'Falta Python (.venv-eval / .venv) o ffmpeg para evaluar pronunciación en local.',
       },
     };
   }
@@ -466,6 +587,7 @@ export async function handlePronunciationRequest(
     `moray-pron-${randomUUID()}${parsed.data.ext}`,
   );
   worker.pendingCount += 1;
+  clearIdleTimer();
   try {
     await fs.promises.writeFile(tmpAudioPath, parsed.data.audioBuffer);
     const result = await sendWorkerRequest(repoRoot, {
@@ -487,5 +609,14 @@ export async function handlePronunciationRequest(
   } finally {
     worker.pendingCount = Math.max(0, worker.pendingCount - 1);
     await fs.promises.unlink(tmpAudioPath).catch(() => undefined);
+    if (
+      worker.pendingCount === 0 &&
+      worker.proc &&
+      !worker.proc.killed &&
+      !worker.loading &&
+      worker.lineWaiters.length === 0
+    ) {
+      armIdleTimer(worker.proc);
+    }
   }
 }

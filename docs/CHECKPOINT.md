@@ -2,8 +2,23 @@
 
 - **Repositorio / Workspace:** `moray` (`C:\Users\Abraham\orca\workspaces\learn-russian\moray`)
 - **Rama:** `Abysalex/feature-escuela-russo-cientifica`
-- **Commit base anterior:** `411950d` *(tras Pilot Wave 1 & Wave 2; cambios locales sin confirmar aún de audio al tocar piezas en Constructor pendientes de auditoría en navegador antes de `git commit`)*
-- **Fuente de verdad:** [`docs/research/03-gemini-analysis-and-blueprint.md`](docs/research/03-gemini-analysis-and-blueprint.md) *(aviso expreso: `01` y `02` contienen errores corregidos en `03` y no deben usarse como fuente normativa; nota normativa: Whisper local en GPU vía `/api/pronunciation` es una adición intencional post-MVP superpuesta de forma segura sobre la reproducción de referencia lado a lado)*
+- **Commit base anterior:** `5bd679d` *(previo al cierre de Paquete B1 + H1–H4 + correcciones Fase 6)*
+- **Fuente de verdad:** [`docs/research/03-gemini-analysis-and-blueprint.md`](docs/research/03-gemini-analysis-and-blueprint.md) *(aviso expreso: `01` y `02` contienen errores corregidos en `03` y no deben usarse como fuente normativa; nota normativa: Whisper local vía `/api/pronunciation` es una adición intencional post-MVP superpuesta de forma segura sobre la reproducción de referencia lado a lado)*
+
+---
+
+## Último hito: Paquete B1 (`onnx-asr` INT8 sin PyTorch + H1–H4) y cierre Fase 6
+- **Implementación y relevo de cuota:** Paquete B1 (`onnx-asr` + `onnx-community/whisper-small` INT8 sin PyTorch + `H1` TTL de inactividad, `H2` caché MFCC, `H3` documentación/entornos separados `.venv-eval`/`.venv`, `H4` store compartido de salud) implementado por `antigravity` / `gemini-4-hydrogen` (Respaldo 1 aprobado por cuota de `claude-sonnet-5-5`).
+- **Auditorías independientes:**
+  - **Fase 5B-1 (revisión adversarial ciega, `pi` / `minimax/MiniMax-M4`):** `0` hallazgos críticos; correcciones confirmadas por el Juez (`H-1`..`H-3`, `M-1`..`M-4`, `L-1`, `L-5`) y pruebas específicas (`T-1`..`T-4`, `T-8`) aplicadas en Fase 6 en `server/pronunciationProxy.ts`, `scripts/tts/requirements-tts.txt`, `scripts/tts/eval_pronunciation.py`, `src/lib/pronunciationHealth.ts`, `src/components/PronunciationRecorder.tsx`, `tests/domain.test.ts` y `tests/test_eval_pronunciation.py`.
+  - **Fase 5B-2 (auditoría en navegador Orca en vivo, `antigravity` / `gemini-4-neon`):** **`PASS`**, `0` hallazgos.
+- **Métricas reales verificadas:**
+  - Entorno `.venv-eval`: **`409.73 MiB`** + pesos ONNX **`238.57 MiB`** en `scripts/tts/models/hf_cache/` (**`0`** importaciones de PyTorch, **`0 MiB`** VRAM).
+  - Paridad en corpus de 20 clips frente a `whisper-transformers` en GPU: **`0.0 pp`** mediana / **`0.0 pp`** media de delta en `asrScorePct`.
+  - RSS activo: **`1032.42 MiB`** (frente a `2143.09 MiB` en el evaluador legado GPU), liberando a **`0 MiB`** tras el TTL de inactividad de 10 min (`H1`); evaluación en frío en vivo sobre `/api/pronunciation` en **`3560 ms`** devolviendo `scorePct: 100`.
+  - **Nota de entorno legado:** `.venv` (`5.06 GiB`) y `F5TTS_v1_Base_v2` (`1.26 GiB`) permanecen intactos en disco local para autoría F5-TTS hasta que el usuario los retire manualmente.
+- **Documentación de investigación añadida:** `docs/research/07-lightweight-asr-tts-models.md`, `docs/research/08-webapp-and-pipeline-performance.md` y `docs/research/09-performance-and-model-blueprint.md`.
+- **Verificación final Fase 6:** `npm test` (`43/43` en verde), `npm run build` (`tsc -b && vite build`, salida `0`), `unittest` en `.venv-eval` (`7/7` en verde) y `unittest` en `.venv` (`7/7` en verde).
 
 ---
 

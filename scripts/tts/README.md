@@ -1,23 +1,30 @@
 # Pipeline local de audio `F5-TTS-Russian` y evaluación de pronunciación
 
-Este directorio genera el audio ruso de **moray** con [`Misha24-10/F5-TTS_RUSSIAN`](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN) (marcas explícitas `+` antes de la vocal tónica, p. ej. `молок+о`) y evalúa la pronunciación del aprendiz en local con [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) + alineación acústica `MFCC-DTW`.
+Este directorio genera el audio ruso de **moray** con [`Misha24-10/F5-TTS_RUSSIAN`](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN) (marcas explícitas `+` antes de la vocal tónica, p. ej. `молок+о`) y evalúa la pronunciación del aprendiz en local con [`onnx-community/whisper-small`](https://huggingface.co/onnx-community/whisper-small) (`onnx-asr` INT8 sin PyTorch, ~238.6 MiB) o el respaldo [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) (~922 MiB, tarjeta Apache-2.0 / Whisper MIT) + alineación acústica `MFCC-DTW`.
 
-> Si solo quieres estudiar con la aplicación web, **no necesitas Python ni GPU**: los **202 clips MP3** ya vienen cacheados en `public/audio/`.
+> Si solo quieres estudiar con la aplicación web, **no necesitas Python ni GPU**: los **276 clips MP3** ya vienen cacheados en `public/audio/`.
 
-## 0. Prerrequisitos e instalación (`scripts/tts/.venv`)
+## 0. Entornos Python (`scripts/tts/.venv-eval` y opcional `.venv-tts`)
 
 - **Python 3.12** (probado con `3.12.13`) y **FFmpeg** (`ffmpeg` disponible en `PATH`).
-- **PyTorch + torchaudio** ([pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/)): CUDA para generación F5-TTS y Whisper en GPU (probado con `torch 2.14.1+cu126` y `torchaudio 2.11.0+cu126`), o CPU solo para evaluar pronunciación con Whisper.
+- **Evaluación diaria ligera sin PyTorch (`scripts/tts/.venv-eval`, recomendado, ~410 MiB):** usa `onnx-asr` en CPU (`~238.6 MiB` en disco para `whisper-small` INT8) y se apaga automáticamente tras 10 minutos de inactividad.
 
 ```powershell
-py -3.12 -m venv scripts/tts/.venv
-scripts\tts\.venv\Scripts\python.exe -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
-scripts\tts\.venv\Scripts\python.exe -m pip install -r scripts/tts/requirements.txt
+uv venv scripts/tts/.venv-eval --python 3.12
+uv pip install --python scripts/tts/.venv-eval/Scripts/python.exe -r scripts/tts/requirements-eval.txt
 ```
 
-*(En Linux/macOS usa `scripts/tts/.venv/bin/python`, la misma ruta que detecta `server/pronunciationProxy.ts`.)*
+- **Generación de audio F5-TTS opcional (`scripts/tts/.venv-tts` o `.venv` legado):** requiere GPU NVIDIA CUDA y PyTorch ([pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/), probado con `torch 2.14.1+cu126` y `torchaudio 2.11.0+cu126`):
 
-Los pesos de [`Misha24-10/F5-TTS_RUSSIAN`](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN) (~1.26 GiB) se descargan automáticamente en `scripts/tts/models/`, y [`openai/whisper-small`](https://huggingface.co/openai/whisper-small) (~926 MiB) en `scripts/tts/models/hf_cache/` (ambos excluidos en `.gitignore`).
+```powershell
+py -3.12 -m venv scripts/tts/.venv-tts
+scripts\tts\.venv-tts\Scripts\python.exe -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu126
+scripts\tts\.venv-tts\Scripts\python.exe -m pip install -r scripts/tts/requirements-tts.txt
+```
+
+*(En Linux/macOS usa `bin/python` dentro de `.venv-eval` o `.venv`; `server/pronunciationProxy.ts` detecta `.venv-eval` primero y usa `.venv` como respaldo.)*
+
+Los pesos de [`Misha24-10/F5-TTS_RUSSIAN`](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN) (~1.26 GiB) se descargan automáticamente en `scripts/tts/models/`, y los modelos Whisper (`onnx-community/whisper-small` ~238.6 MiB INT8 o `openai/whisper-small` ~922 MiB) en `scripts/tts/models/hf_cache/` (ambos excluidos en `.gitignore`).
 
 ## 1. Probar las 3 muestras iniciales
 ```powershell
@@ -41,7 +48,7 @@ scripts\tts\.venv\Scripts\python.exe scripts\tts\generate_corpus.py
 La web app arranca el evaluador automáticamente en segundo plano (`--server`) al usar `/api/pronunciation`, pero también puede invocarse por CLI:
 
 ```powershell
-scripts\tts\.venv\Scripts\python.exe scripts\tts\eval_pronunciation.py `
+scripts\tts\.venv-eval\Scripts\python.exe scripts\tts\eval_pronunciation.py `
   --audio ruta\a\grabacion.webm `
   --target-text "Здра́вствуйте!" `
   --target-audio public\audio\corpus\conv-u1-d1.mp3

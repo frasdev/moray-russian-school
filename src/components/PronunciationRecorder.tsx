@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { playRussianClip, stopActiveAudio } from '../lib/audio';
 import { acquireMicStream, releaseMicLease } from '../lib/mic';
+import {
+  fetchPronunciationHealth,
+  getPronunciationHealthSnapshot,
+  markPronunciationWarm,
+  subscribePronunciationHealth,
+  type PronunciationHealth,
+} from '../lib/pronunciationHealth';
 import { MicIcon, RetryIcon, SpeakerIcon, StopIcon } from './Icons';
 
 interface WordFeedbackItem {
@@ -22,15 +29,6 @@ interface PronunciationEvalResponse {
   verdictEs?: string;
   tipEs?: string;
   paceNoteEs?: string;
-}
-
-interface PronunciationHealth {
-  ready: boolean;
-  loading: boolean;
-  pythonAvailable: boolean;
-  ffmpegAvailable: boolean;
-  modelCached: boolean;
-  messageEs: string;
 }
 
 interface PronunciationRecorderProps {
@@ -76,7 +74,9 @@ export function PronunciationRecorder({
   targetAudioUrl,
   onEvaluated,
 }: PronunciationRecorderProps) {
-  const [health, setHealth] = useState<PronunciationHealth | null>(null);
+  const [health, setHealth] = useState<PronunciationHealth | null>(() =>
+    getPronunciationHealthSnapshot(),
+  );
   const [recState, setRecState] = useState<'idle' | 'starting' | 'recording' | 'recorded'>('idle');
   const [elapsedSec, setElapsedSec] = useState(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
@@ -103,16 +103,10 @@ export function PronunciationRecorder({
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    let active = true;
-    void fetch('/api/pronunciation/health')
-      .then((res) => (res.ok ? (res.json() as Promise<PronunciationHealth>) : null))
-      .then((data) => {
-        if (active && data) setHealth(data);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
+    const unsubscribe = subscribePronunciationHealth(setHealth);
+    setHealth(getPronunciationHealthSnapshot());
+    void fetchPronunciationHealth();
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
@@ -372,7 +366,11 @@ export function PronunciationRecorder({
     setEvalResult(null);
 
     try {
-      const audioBase64 = await blobToBase64(recordedBlob);
+      const [audioBase64] = await Promise.all([
+        blobToBase64(recordedBlob),
+        fetchPronunciationHealth({ force: true }),
+      ]);
+      if (!mountedRef.current) return;
       const res = await fetch('/api/pronunciation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -386,6 +384,9 @@ export function PronunciationRecorder({
       const data = (await res.json()) as PronunciationEvalResponse;
       if (!mountedRef.current) return;
       if (!res.ok || !data.ok) {
+        if (res.status === 502 || res.status === 503) {
+          void fetchPronunciationHealth({ force: true });
+        }
         setErrorMsg(
           data.messageEs ||
             data.message ||
@@ -394,11 +395,12 @@ export function PronunciationRecorder({
         return;
       }
       setEvalResult(data);
-      setHealth((prev) => (prev ? { ...prev, ready: true, loading: false } : prev));
+      markPronunciationWarm();
       if (typeof data.scorePct === 'number') {
         onEvaluated?.(data.scorePct);
       }
     } catch {
+      void fetchPronunciationHealth({ force: true });
       if (!mountedRef.current) return;
       setErrorMsg(
         'No se pudo conectar con el evaluador local. Tu comparativa A/B sigue funcionando.',
@@ -511,7 +513,7 @@ export function PronunciationRecorder({
       {evaluating && (
         <div className="notice" role="status" aria-live="polite">
           <span>
-            Evaluando pronunciación con Whisper local…{' '}
+            Evaluando pronunciación con {health?.modelLabel ?? 'el evaluador local'}…{' '}
             {health && !health.ready
               ? 'La primera evaluación puede tardar unos segundos mientras se carga el modelo local.'
               : ''}

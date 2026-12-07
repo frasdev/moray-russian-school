@@ -5,6 +5,8 @@ dist/
 .env.*.local
 !.env.example
 scripts/tts/.venv/
+scripts/tts/.venv-eval/
+scripts/tts/.venv-tts/
 scripts/tts/models/
 *.pyc
 __pycache__/

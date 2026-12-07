@@ -1,10 +1,3 @@
-# Instala primero PyTorch (CUDA para GPU o CPU solo para Whisper):
-# https://pytorch.org/get-started/locally/
-# Probado con Python 3.12.13, torch 2.14.1+cu126 y torchaudio 2.11.0+cu126.
-f5-tts>=1.2.0
-transformers>=5.0.0
-librosa>=1.0.0
-soundfile>=0.14.0
-huggingface-hub>=1.0.0
-numpy>=2.0.0
-accelerate>=1.0.0
+# Archivo de compatibilidad: delega en requirements-tts.txt para generación F5-TTS.
+# Para evaluación diaria sin PyTorch usa requirements-eval.txt en scripts/tts/.venv-eval.
+-r requirements-tts.txt

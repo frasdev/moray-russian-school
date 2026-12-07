@@ -10,12 +10,24 @@ import {
   PRONUNCIATION_GUIDE_ES,
 } from '../src/data/conversations';
 import {
+  DEFAULT_IDLE_TTL_MS,
   getPronunciationHealth,
   handlePronunciationRequest,
+  isModelCached,
+  resolveAsrBackend,
   resolveSafeTargetAudioPath,
+  setPronunciationIdleTtlMs,
   shutdownPronunciationWorker,
   validatePronunciationPayload,
 } from '../server/pronunciationProxy';
+import {
+  fetchPronunciationHealth,
+  getPronunciationHealthSnapshot,
+  markPronunciationWarm,
+  resetPronunciationHealthStore,
+  subscribePronunciationHealth,
+  type PronunciationHealth,
+} from '../src/lib/pronunciationHealth';
 import {
   computeCoverage,
   formatWordForMode,
@@ -1291,5 +1303,504 @@ describe('Warm mic stream manager (src/lib/mic.ts)', () => {
     expect(stream).toBe(mock1.stream);
     expect(mockGetUserMedia).toHaveBeenNthCalledWith(1, VOICE_RECORDING_CONSTRAINTS);
     expect(mockGetUserMedia).toHaveBeenNthCalledWith(2, { audio: true });
+  });
+});
+
+function createFakePronunciationRoot(options?: {
+  venvName?: '.venv' | '.venv-eval';
+  cacheDirs?: string[];
+  delayMs?: number;
+  crashFirst?: boolean;
+  crashAfterFirstReplyMs?: number;
+}) {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'moray-h1-b1-'));
+  const venvName = options?.venvName ?? '.venv-eval';
+  const pyBinDir =
+    process.platform === 'win32'
+      ? path.join(tmpRoot, 'scripts', 'tts', venvName, 'Scripts')
+      : path.join(tmpRoot, 'scripts', 'tts', venvName, 'bin');
+  fs.mkdirSync(pyBinDir, { recursive: true });
+  const fakePyExe = path.join(pyBinDir, process.platform === 'win32' ? 'python.exe' : 'python');
+  try {
+    fs.linkSync(process.execPath, fakePyExe);
+  } catch {
+    fs.copyFileSync(process.execPath, fakePyExe);
+  }
+
+  for (const dirName of options?.cacheDirs ?? []) {
+    fs.mkdirSync(path.join(tmpRoot, 'scripts', 'tts', 'models', 'hf_cache', dirName), {
+      recursive: true,
+    });
+  }
+
+  const countFile = path.join(tmpRoot, 'spawn-count.txt');
+  const scriptPath = path.join(tmpRoot, 'scripts', 'tts', 'eval_pronunciation.py');
+  fs.writeFileSync(
+    scriptPath,
+    `
+const fs = require('node:fs');
+const readline = require('node:readline');
+const countFile = ${JSON.stringify(countFile)};
+const n = fs.existsSync(countFile) ? Number(fs.readFileSync(countFile, 'utf8')) + 1 : 1;
+fs.writeFileSync(countFile, String(n));
+const delayMs = ${options?.delayMs ?? 10};
+const crashFirst = ${Boolean(options?.crashFirst)};
+const crashAfterFirstReplyMs = ${options?.crashAfterFirstReplyMs ?? 0};
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', () => {
+  if (crashFirst && n === 1) {
+    setTimeout(() => process.exit(1), 20);
+    return;
+  }
+  const replyDelay = n === 1 && crashAfterFirstReplyMs > 0 ? 5 : delayMs;
+  setTimeout(() => {
+    process.stdout.write(JSON.stringify({
+      ok: true,
+      scorePct: 92,
+      asrScorePct: 92,
+      heardRu: 'привет',
+      targetRu: 'Привет',
+      wordFeedback: [],
+      verdictEs: 'Bien',
+      tipEs: 'OK',
+      userVoicedSec: 0.7,
+      seenAsrBackend: process.env.MORAY_ASR_BACKEND ?? null,
+      seenAsrQuantization: process.env.MORAY_ASR_QUANTIZATION ?? null
+    }) + '\\n');
+    if (n === 1 && crashAfterFirstReplyMs > 0) {
+      setTimeout(() => process.exit(1), crashAfterFirstReplyMs);
+    }
+  }, replyDelay);
+});
+rl.on('close', () => {
+  process.exit(0);
+});
+`,
+    'utf8',
+  );
+
+  return { tmpRoot, countFile };
+}
+
+describe('Pronunciation worker idle TTL (H1) & B1 backend/cache detection', () => {
+  const tempDirs: string[] = [];
+  const origBackendEnv = process.env.MORAY_ASR_BACKEND;
+  const origQuantEnv = process.env.MORAY_ASR_QUANTIZATION;
+
+  afterEach(async () => {
+    setPronunciationIdleTtlMs(DEFAULT_IDLE_TTL_MS);
+    shutdownPronunciationWorker();
+    await new Promise((r) => setTimeout(r, 60));
+    if (origBackendEnv === undefined) {
+      delete process.env.MORAY_ASR_BACKEND;
+    } else {
+      process.env.MORAY_ASR_BACKEND = origBackendEnv;
+    }
+    if (origQuantEnv === undefined) {
+      delete process.env.MORAY_ASR_QUANTIZATION;
+    } else {
+      process.env.MORAY_ASR_QUANTIZATION = origQuantEnv;
+    }
+    while (tempDirs.length > 0) {
+      const dir = tempDirs.pop();
+      if (dir) fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('validates setPronunciationIdleTtlMs, clamps 32-bit overflow, expires idle worker after TTL, and recovers cold', async () => {
+    expect(() => setPronunciationIdleTtlMs(0)).toThrow(RangeError);
+    expect(() => setPronunciationIdleTtlMs(-50)).toThrow(RangeError);
+    expect(() => setPronunciationIdleTtlMs(Number.NaN)).toThrow(RangeError);
+    expect(() => setPronunciationIdleTtlMs(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+
+    const { tmpRoot, countFile } = createFakePronunciationRoot({
+      venvName: '.venv-eval',
+      cacheDirs: ['models--onnx-community--whisper-small'],
+      delayMs: 10,
+    });
+    tempDirs.push(tmpRoot);
+
+    const payload = {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      mimeType: 'audio/webm',
+      targetTextRu: 'Приве́т',
+    };
+
+    // Values > 2^31 - 1 must clamp cleanly instead of overflowing setTimeout to 1 ms
+    setPronunciationIdleTtlMs(2_147_483_648);
+    setPronunciationIdleTtlMs(Number.MAX_SAFE_INTEGER);
+    const overflowRes = await handlePronunciationRequest(payload, tmpRoot);
+    expect(overflowRes.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(true);
+
+    shutdownPronunciationWorker();
+    await new Promise((r) => setTimeout(r, 40));
+
+    setPronunciationIdleTtlMs(120);
+    const res1 = await handlePronunciationRequest(payload, tmpRoot);
+    expect(res1.status).toBe(200);
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 200));
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(false);
+
+    const res2 = await handlePronunciationRequest(payload, tmpRoot);
+    expect(res2.status).toBe(200);
+    expect(Number(fs.readFileSync(countFile, 'utf8'))).toBe(3);
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(true);
+  });
+
+  it('does not let procA idle timer kill replacement procB across worker generations (I1.3)', async () => {
+    const { tmpRoot, countFile } = createFakePronunciationRoot({
+      venvName: '.venv-eval',
+      delayMs: 40,
+      crashAfterFirstReplyMs: 25,
+    });
+    tempDirs.push(tmpRoot);
+
+    setPronunciationIdleTtlMs(200);
+    const payload = {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      mimeType: 'audio/webm',
+      targetTextRu: 'Приве́т',
+    };
+
+    const resA = await handlePronunciationRequest(payload, tmpRoot);
+    expect(resA.status).toBe(200);
+    const tProcAArmed = Date.now();
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(true);
+
+    // Wait for procA to crash ~25 ms after replying, then spawn procB (~40 ms completion)
+    await new Promise((r) => setTimeout(r, 45));
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(false);
+
+    const resB = await handlePronunciationRequest(payload, tmpRoot);
+    expect(resB.status).toBe(200);
+    expect(Number(fs.readFileSync(countFile, 'utf8'))).toBe(2);
+    const tProcBArmed = Date.now();
+
+    // Wait until past procA's 200 ms deadline while safely before procB's 200 ms deadline
+    const waitToMidWindow = Math.max(0, tProcAArmed + 225 - Date.now());
+    if (waitToMidWindow > 0) {
+      await new Promise((r) => setTimeout(r, waitToMidWindow));
+    }
+    expect(Date.now()).toBeLessThan(tProcBArmed + 185);
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(true);
+
+    // Confirm procB's own idle timer eventually terminates procB
+    const waitPastProcB = Math.max(40, tProcBArmed + 260 - Date.now());
+    await new Promise((r) => setTimeout(r, waitPastProcB));
+    expect(getPronunciationHealth({ repoRoot: tmpRoot, ffmpegAvailable: true }).ready).toBe(false);
+  });
+
+  it('strips invalid MORAY_ASR_QUANTIZATION and omits unrequested MORAY_ASR_BACKEND override', async () => {
+    const { tmpRoot } = createFakePronunciationRoot({
+      venvName: '.venv-eval',
+      delayMs: 5,
+    });
+    tempDirs.push(tmpRoot);
+
+    delete process.env.MORAY_ASR_BACKEND;
+    process.env.MORAY_ASR_QUANTIZATION = 'fp16';
+
+    const payload = {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      mimeType: 'audio/webm',
+      targetTextRu: 'Приве́т',
+    };
+
+    const res = await handlePronunciationRequest(payload, tmpRoot);
+    expect(res.status).toBe(200);
+    expect(res.body.seenAsrBackend).toBeNull();
+    expect(res.body.seenAsrQuantization).toBeNull();
+  });
+
+  it('never kills a busy worker mid-flight and respects expectedProc on stale crash (C2 + H1)', async () => {
+    const { tmpRoot, countFile } = createFakePronunciationRoot({
+      venvName: '.venv-eval',
+      delayMs: 200,
+    });
+    tempDirs.push(tmpRoot);
+
+    setPronunciationIdleTtlMs(60);
+    const payload = {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      mimeType: 'audio/webm',
+      targetTextRu: 'Приве́т',
+    };
+
+    const slowRes = await handlePronunciationRequest(payload, tmpRoot);
+    expect(slowRes.status).toBe(200);
+    expect(Number(fs.readFileSync(countFile, 'utf8'))).toBe(1);
+
+    // Wait for idle TTL to close proc 1, then verify C2 stale crash with short TTL does not cross-kill replacement
+    await new Promise((r) => setTimeout(r, 120));
+    shutdownPronunciationWorker();
+    await new Promise((r) => setTimeout(r, 40));
+
+    const { tmpRoot: c2Root } = createFakePronunciationRoot({
+      venvName: '.venv',
+      delayMs: 30,
+      crashFirst: true,
+    });
+    tempDirs.push(c2Root);
+    setPronunciationIdleTtlMs(80);
+
+    const [r1, r2] = await Promise.all([
+      handlePronunciationRequest(payload, c2Root),
+      handlePronunciationRequest(payload, c2Root),
+    ]);
+    expect(r1.status).toBe(502);
+    expect(r2.status).toBe(200);
+  });
+
+  it('resolves ASR backend, cache directories, and health labels for whisper-onnx vs whisper-transformers', () => {
+    const onnxRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'moray-b1-onnx-'));
+    const tfRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'moray-b1-tf-'));
+    tempDirs.push(onnxRoot, tfRoot);
+
+    fs.mkdirSync(path.join(onnxRoot, 'scripts', 'tts', 'models', 'hf_cache', 'models--onnx-community--whisper-small'), {
+      recursive: true,
+    });
+    fs.mkdirSync(path.join(onnxRoot, 'scripts', 'tts', 'models', 'hf_cache', 'models--openai--whisper-small'), {
+      recursive: true,
+    });
+    fs.mkdirSync(path.join(tfRoot, 'scripts', 'tts', 'models', 'hf_cache', 'models--openai--whisper-small'), {
+      recursive: true,
+    });
+
+    delete process.env.MORAY_ASR_BACKEND;
+    expect(resolveAsrBackend(onnxRoot)).toBe('whisper-onnx');
+    expect(resolveAsrBackend(tfRoot)).toBe('whisper-transformers');
+
+    expect(isModelCached(onnxRoot, 'whisper-onnx')).toBe(true);
+    expect(isModelCached(tfRoot, 'whisper-onnx')).toBe(false);
+    expect(isModelCached(tfRoot, 'whisper-transformers')).toBe(true);
+    expect(isModelCached(onnxRoot, 'whisper-transformers')).toBe(true);
+
+    // Ensure whisper-transformers cache check ignores onnx-community folder when openai folder is absent
+    const onnxOnlyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'moray-b1-onnx-only-'));
+    tempDirs.push(onnxOnlyRoot);
+    fs.mkdirSync(path.join(onnxOnlyRoot, 'scripts', 'tts', 'models', 'hf_cache', 'models--onnx-community--whisper-small'), {
+      recursive: true,
+    });
+    expect(isModelCached(onnxOnlyRoot, 'whisper-onnx')).toBe(true);
+    expect(isModelCached(onnxOnlyRoot, 'whisper-transformers')).toBe(false);
+
+    const onnxHealth = getPronunciationHealth({ repoRoot: onnxOnlyRoot, ffmpegAvailable: true });
+    expect(onnxHealth.backend).toBe('whisper-onnx');
+    expect(onnxHealth.modelLabel).toBe('Whisper ONNX local');
+    expect(onnxHealth.messageEs).not.toContain('openai/whisper-small');
+
+    process.env.MORAY_ASR_BACKEND = 'whisper-transformers';
+    expect(resolveAsrBackend(onnxRoot)).toBe('whisper-transformers');
+    const tfHealth = getPronunciationHealth({ repoRoot: tfRoot, ffmpegAvailable: true });
+    expect(tfHealth.backend).toBe('whisper-transformers');
+    expect(tfHealth.modelLabel).toBe('Whisper local');
+  });
+});
+
+describe('Shared pronunciation health store (H4)', () => {
+  afterEach(() => {
+    resetPronunciationHealthStore();
+  });
+
+  it('deduplicates N concurrent fetchPronunciationHealth calls into 1 fetch and recovers from failure', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 12 }), async (n) => {
+        resetPronunciationHealthStore();
+        const payload: PronunciationHealth = {
+          ready: false,
+          loading: false,
+          pythonAvailable: true,
+          ffmpegAvailable: true,
+          modelCached: true,
+          backend: 'whisper-onnx',
+          modelLabel: 'Whisper ONNX local',
+          messageEs: 'Whisper ONNX local en caché local.',
+        };
+        const mockFetch = vi.fn(async () => {
+          await new Promise((r) => setTimeout(r, 10));
+          return new Response(JSON.stringify(payload), { status: 200 });
+        });
+
+        const results = await Promise.all(
+          Array.from({ length: n }, () => fetchPronunciationHealth({ fetchImpl: mockFetch })),
+        );
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        for (const r of results) {
+          expect(r).toEqual(payload);
+        }
+        expect(getPronunciationHealthSnapshot()).toEqual(payload);
+      }),
+      { numRuns: 20 },
+    );
+
+    // Transient failure must not poison subsequent retry
+    resetPronunciationHealthStore();
+    const okPayload: PronunciationHealth = {
+      ready: false,
+      loading: false,
+      pythonAvailable: true,
+      ffmpegAvailable: true,
+      modelCached: true,
+      messageEs: 'OK',
+    };
+    const flakeyFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(new Response('bad', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(okPayload), { status: 200 }));
+
+    expect(await fetchPronunciationHealth({ fetchImpl: flakeyFetch })).toBeNull();
+    expect(await fetchPronunciationHealth({ fetchImpl: flakeyFetch })).toBeNull();
+    expect(await fetchPronunciationHealth({ fetchImpl: flakeyFetch })).toEqual(okPayload);
+    expect(flakeyFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('synchronizes listeners on markPronunciationWarm() and force refresh after TTL expiry', async () => {
+    const initial: PronunciationHealth = {
+      ready: false,
+      loading: false,
+      pythonAvailable: true,
+      ffmpegAvailable: true,
+      modelCached: true,
+      backend: 'whisper-onnx',
+      modelLabel: 'Whisper ONNX local',
+      messageEs: 'En caché.',
+    };
+    const expired: PronunciationHealth = { ...initial, ready: false };
+
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(initial), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(expired), { status: 200 }));
+
+    const seenA: Array<boolean | undefined> = [];
+    const seenB: Array<boolean | undefined> = [];
+    const unsubA = subscribePronunciationHealth((h) => seenA.push(h?.ready));
+    const unsubB = subscribePronunciationHealth((h) => seenB.push(h?.ready));
+
+    await fetchPronunciationHealth({ fetchImpl: mockFetch });
+    expect(seenA).toEqual([false]);
+    expect(seenB).toEqual([false]);
+
+    markPronunciationWarm();
+    expect(seenA).toEqual([false, true]);
+    expect(seenB).toEqual([false, true]);
+    expect(getPronunciationHealthSnapshot()?.ready).toBe(true);
+
+    // Cached non-forced fetch keeps warm state without hitting network
+    await fetchPronunciationHealth({ fetchImpl: mockFetch });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    // Forced refresh overrides warm state after simulated TTL expiry
+    await fetchPronunciationHealth({ force: true, fetchImpl: mockFetch });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(seenA).toEqual([false, true, false]);
+    expect(seenB).toEqual([false, true, false]);
+
+    unsubA();
+    unsubB();
+  });
+
+  it('preserves initial fetch response if markPronunciationWarm() fires while snapshot is null', async () => {
+    const initial: PronunciationHealth = {
+      ready: false,
+      loading: false,
+      pythonAvailable: true,
+      ffmpegAvailable: true,
+      modelCached: true,
+      backend: 'whisper-onnx',
+      modelLabel: 'Whisper ONNX local',
+      messageEs: 'En caché.',
+    };
+    let resolveFetch!: (res: Response) => void;
+    const mockFetch = vi.fn<typeof fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+
+    const pending = fetchPronunciationHealth({ fetchImpl: mockFetch });
+    markPronunciationWarm();
+    resolveFetch(new Response(JSON.stringify(initial), { status: 200 }));
+
+    const result = await pending;
+    expect(result).toEqual(initial);
+    expect(getPronunciationHealthSnapshot()).toEqual(initial);
+  });
+
+  it('ignores slower non-forced fetch when racing against newer force refresh', async () => {
+    const stalePayload: PronunciationHealth = {
+      ready: true,
+      loading: false,
+      pythonAvailable: true,
+      ffmpegAvailable: true,
+      modelCached: true,
+      messageEs: 'Stale',
+    };
+    const freshPayload: PronunciationHealth = {
+      ...stalePayload,
+      ready: false,
+      messageEs: 'Fresh',
+    };
+    let resolveSlow!: (res: Response) => void;
+    let resolveFast!: (res: Response) => void;
+
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveSlow = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFast = resolve;
+          }),
+      );
+
+    const slowPromise = fetchPronunciationHealth({ fetchImpl: mockFetch });
+    const fastPromise = fetchPronunciationHealth({ force: true, fetchImpl: mockFetch });
+
+    resolveFast(new Response(JSON.stringify(freshPayload), { status: 200 }));
+    expect(await fastPromise).toEqual(freshPayload);
+
+    resolveSlow(new Response(JSON.stringify(stalePayload), { status: 200 }));
+    expect(await slowPromise).toEqual(freshPayload);
+    expect(getPronunciationHealthSnapshot()).toEqual(freshPayload);
+  });
+
+  it('settles forced fetch cleanly within timeoutMs even when fetchImpl ignores AbortSignal and retries later', async () => {
+    const okPayload: PronunciationHealth = {
+      ready: false,
+      loading: false,
+      pythonAvailable: true,
+      ffmpegAvailable: true,
+      modelCached: true,
+      messageEs: 'Recovered',
+    };
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(() => new Promise<Response>(() => {}))
+      .mockResolvedValueOnce(new Response(JSON.stringify(okPayload), { status: 200 }));
+
+    const startedAt = Date.now();
+    const timedOutResult = await fetchPronunciationHealth({
+      force: true,
+      timeoutMs: 40,
+      fetchImpl: mockFetch,
+    });
+    expect(timedOutResult).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+
+    const retryResult = await fetchPronunciationHealth({ fetchImpl: mockFetch });
+    expect(retryResult).toEqual(okPayload);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
