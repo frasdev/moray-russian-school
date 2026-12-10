@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T13:10:00+01:00",
+  "title": "Design System: moray",
+  "extensions": {
+    "colorMeta": {
+      "malachite-shell": {
+        "role": "secondary",
+        "displayName": "Deep Malachite-Spruce",
+        "canonical": "#12352E",
+        "tonalRamp": [
+          "#071714",
+          "#0D1E1B",
+          "#12352E",
+          "#1B473E",
+          "#244F45",
+          "#4D8275",
+          "#7CE0C1",
+          "#D8F3EA"
+        ]
+      },
+      "malachite-primary": {
+        "role": "primary",
+        "displayName": "Ural Malachite",
+        "canonical": "#135E4B",
+        "tonalRamp": [
+          "#071A14",
+          "#0D4134",
+          "#0E4C3C",
+          "#135E4B",
+          "#287C66",
+          "#5FC4A6",
+          "#95D9C4",
+          "#DFF0EA"
+        ]
+      },
+      "mineral-paper": {
+        "role": "neutral",
+        "displayName": "Cool Mineral Paper",
+        "canonical": "#F3F5F2",
+        "tonalRamp": [
+          "#101514",
+          "#171E1C",
+          "#202A27",
+          "#4A5752",
+          "#6B7973",
+          "#D2DAD4",
+          "#E8ECE8",
+          "#F3F5F2"
+        ]
+      },
+      "rowan-voice": {
+        "role": "tertiary",
+        "displayName": "Rowan Berry (Voice F)",
+        "canonical": "#8F2D49",
+        "tonalRamp": [
+          "#2E1B22",
+          "#5B3141",
+          "#73243B",
+          "#8F2D49",
+          "#B45470",
+          "#DEB6C3",
+          "#F09BB4",
+          "#F9EBF0"
+        ]
+      },
+      "cobalt-voice": {
+        "role": "tertiary",
+        "displayName": "Neva Cobalt (Voice M)",
+        "canonical": "#1D4E7A",
+        "tonalRamp": [
+          "#182736",
+          "#1D4E7A",
+          "#304E6B",
+          "#3B709E",
+          "#5A92C4",
+          "#89BCE8",
+          "#B7CFE5",
+          "#E8F1F9"
+        ]
+      },
+      "scrim-popover": {
+        "role": "neutral",
+        "displayName": "Popover Scrim",
+        "canonical": "rgb(15 23 42 / 0.32)",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "scrim-modal": {
+        "role": "neutral",
+        "displayName": "Modal Scrim",
+        "canonical": "rgb(15 23 42 / 0.55)",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "PT Serif Cyrillic Reading",
+        "purpose": "Stress-marked Russian dialogue turns, story titles, and clickable story tokens."
+      },
+      "headline": {
+        "displayName": "Golos Text Heading",
+        "purpose": "View titles and fixed-scale operate headings."
+      },
+      "body": {
+        "displayName": "Golos Text UI & Prose",
+        "purpose": "Spanish instructional copy, controls, and translations."
+      },
+      "label": {
+        "displayName": "Golos Text Tabular Label",
+        "purpose": "Speaker pills, turn indices, step timings, and counters."
+      },
+      "subhead": {
+        "displayName": "Golos Text Subheading",
+        "purpose": "Drill headers and inspector subsections (h3)."
+      },
+      "compact": {
+        "displayName": "Golos Text Compact Control",
+        "purpose": "Dense shell pills, unit chips, segmented buttons, word pills, and muted notes."
+      },
+      "metric": {
+        "displayName": "Golos Text Metric Number",
+        "purpose": "Single tabular SLA figure inside a metric block."
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover-float",
+        "value": "0 14px 36px rgb(15 23 42 / 0.18)",
+        "purpose": "Transient top-layer guide popover only; resting sheets remain flat."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "120ms ease",
+        "purpose": "Background, border, and ink state transitions on buttons and tabs."
+      },
+      {
+        "name": "turn-highlight",
+        "value": "140ms ease",
+        "purpose": "Background wash transition when sequential dialogue playback highlights a turn."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "390px"
+      },
+      {
+        "name": "sm-hide",
+        "value": "40rem"
+      },
+      {
+        "name": "shell-single-row",
+        "value": "48rem"
+      },
+      {
+        "name": "reader-two-col",
+        "value": "58rem (main-pane container)"
+      },
+      {
+        "name": "tutor-rail",
+        "value": "64rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary CTA Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid malachite trigger for the primary action inside an active study block.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-btn-primary\">Escuchar diálogo completo</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-block-size: 2.4rem; padding: 0.42rem 0.85rem; border: 1px solid var(--control-border, #6b7973); border-radius: 0.55rem; font-family: var(--font-ui, sans-serif); font-weight: 600; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; } .ds-btn-primary { background-color: var(--accent, #135e4b); color: var(--accent-ink, #ffffff); border-color: var(--accent, #135e4b); } .ds-btn-primary:hover { background-color: var(--accent-hover, #0e4c3c); border-color: var(--accent-hover, #0e4c3c); } .ds-btn-primary:focus-visible { outline: 3px solid var(--accent, #135e4b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Choice Toggle Button",
+      "kind": "button",
+      "refersTo": "button-choice-selected",
+      "description": "Soft malachite wash with crisp contour for persistent toggles and selected options.",
+      "html": "<button type=\"button\" class=\"ds-choice is-selected\" aria-pressed=\"true\">Lectura fácil: Sí</button>",
+      "css": ".ds-choice { display: inline-flex; align-items: center; padding: 0.28rem 0.7rem; min-block-size: 2.15rem; border: 1px solid var(--accent, #135e4b); border-radius: 0.55rem; background-color: var(--accent-soft, #dff0ea); color: var(--accent-soft-ink, #0d4134); box-shadow: inset 0 0 0 0.5px var(--accent, #135e4b); font-family: var(--font-ui, sans-serif); font-size: 0.9rem; font-weight: 500; cursor: pointer; } .ds-choice:hover { border-color: var(--accent-hover, #0e4c3c); } .ds-choice:focus-visible { outline: 3px solid var(--accent, #135e4b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Unit Index Chip",
+      "kind": "chip",
+      "refersTo": "unit-chip",
+      "description": "Tonal unit selector carrying a tabular numeric badge distinct from underline tabs.",
+      "html": "<button type=\"button\" class=\"ds-unit-chip is-selected\" aria-pressed=\"true\"><span class=\"ds-unit-idx\">01</span><span>Presentarse</span></button>",
+      "css": ".ds-unit-chip { display: inline-flex; align-items: center; gap: 0.45rem; min-block-size: 2.2rem; padding: 0.28rem 0.75rem 0.28rem 0.55rem; border: 1px solid var(--accent, #135e4b); border-radius: 0.55rem; background-color: var(--accent-soft, #dff0ea); color: var(--accent-soft-ink, #0d4134); box-shadow: inset 0 0 0 0.5px var(--accent, #135e4b); font-family: var(--font-ui, sans-serif); font-size: 0.88rem; font-weight: 650; cursor: pointer; } .ds-unit-idx { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 1.55rem; padding: 0.08rem 0.35rem; border-radius: 0.32rem; background-color: var(--accent, #135e4b); color: var(--accent-ink, #ffffff); font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums; } .ds-unit-chip:hover { border-color: var(--accent-hover, #0e4c3c); } .ds-unit-chip:focus-visible { outline: 3px solid var(--accent, #135e4b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Rowan & Cobalt Speaker Pills",
+      "kind": "chip",
+      "refersTo": "speaker-pill-rowan",
+      "description": "Dedicated two-voice capsules isolating female (А́нна) and male (Макси́м) audio roles.",
+      "html": "<div style=\"display:flex;gap:0.5rem;\"><span class=\"ds-speaker ds-speaker-f\"><span class=\"ds-dot\"></span><strong>А́нна</strong><span>· Anna</span></span><span class=\"ds-speaker ds-speaker-m\"><span class=\"ds-dot\"></span><strong>Макси́м</strong><span>· Maksim</span></span></div>",
+      "css": ".ds-speaker { display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.16rem 0.6rem; border-radius: 999px; font-family: var(--font-ui, sans-serif); font-size: 0.8125rem; line-height: 1.3; } .ds-speaker-f { background-color: var(--voice-f-bg, #f9ebf0); border: 1px solid var(--voice-f-border, #deb6c3); color: var(--voice-f, #8f2d49); } .ds-speaker-m { background-color: var(--voice-m-bg, #e8f1f9); border: 1px solid var(--voice-m-border, #b7cfe5); color: var(--voice-m, #1d4e7a); } .ds-dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background-color: currentColor; }"
+    },
+    {
+      "name": "Navigation Tab",
+      "kind": "nav",
+      "description": "Flat mode and module tab with a 2.5px malachite bottom indicator.",
+      "html": "<button type=\"button\" class=\"ds-tab\" aria-selected=\"true\">Diálogo (2 voces)</button>",
+      "css": ".ds-tab { position: relative; display: inline-flex; align-items: center; min-block-size: 2.25rem; padding: 0.35rem 0.72rem 0.48rem; border: 1px solid transparent; border-radius: 0.45rem; background: transparent; color: var(--ink, #141b18); font-family: var(--font-ui, sans-serif); font-size: 0.93rem; font-weight: 650; cursor: pointer; } .ds-tab::after { content: ''; position: absolute; inset-inline: 0.5rem; inset-block-end: 0; border-block-end: 2.5px solid var(--accent, #135e4b); border-radius: 2px; } .ds-tab:hover { background-color: var(--hover, #e1e7e2); } .ds-tab:focus-visible { outline: 3px solid var(--accent, #135e4b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Form Select Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "High-contrast 1px control field styled for story and accent mode controls.",
+      "html": "<select class=\"ds-select\" aria-label=\"Acentos\"><option>Siempre visibles</option><option>Solo en nuevas/aprendiendo</option></select>",
+      "css": ".ds-select { min-block-size: 2.45rem; padding: 0.48rem 0.72rem; border: 1px solid var(--control-border, #6b7973); border-radius: 0.55rem; background-color: var(--surface, #ffffff); color: var(--ink, #141b18); font-family: var(--font-ui, sans-serif); font-size: 0.95rem; } .ds-select:focus-visible { outline: 3px solid var(--accent, #135e4b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Bilingual Script-Sheet Turn",
+      "kind": "custom",
+      "description": "Signature hairline-separated dialogue row pairing tabular index, speaker pill, PT Serif Cyrillic, and phonetic aid.",
+      "html": "<article class=\"ds-turn\"><div class=\"ds-turn-head\"><span class=\"ds-turn-idx\">01</span><span class=\"ds-turn-speaker\">А́нна · Anna</span></div><p class=\"ds-ru\" lang=\"ru\">Здра́вствуйте! Меня́ зову́т А́нна.</p><p class=\"ds-es\">¡Hola! Me llamo Anna.</p></article>",
+      "css": ".ds-turn { background-color: var(--surface, #ffffff); border: 1px solid var(--border, #d2dad4); border-radius: 0.75rem; padding: 0.95rem 1.05rem; display: grid; gap: 0.4rem; } .ds-turn-head { display: flex; align-items: center; gap: 0.5rem; } .ds-turn-idx { font-family: var(--font-ui, sans-serif); font-variant-numeric: tabular-nums; font-size: 0.8125rem; font-weight: 700; color: var(--muted, #4a5752); } .ds-turn-speaker { padding: 0.16rem 0.6rem; border-radius: 999px; background-color: var(--voice-f-bg, #f9ebf0); border: 1px solid var(--voice-f-border, #deb6c3); color: var(--voice-f, #8f2d49); font-family: var(--font-ui, sans-serif); font-size: 0.8125rem; font-weight: 600; } .ds-ru { margin: 0; font-family: var(--font-ru-reading, Georgia, serif); font-size: 1.35rem; line-height: 1.65; color: var(--ink, #141b18); } .ds-es { margin: 0; font-family: var(--font-ui, sans-serif); font-size: 0.95rem; color: var(--ink, #141b18); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Taller Léxico · Malachite & Ink",
+    "overview": "Moray is a calm, local-first Spanish-to-Russian study workbench designed for focused 15–30 minute daily acquisition sessions without gamification, streaks, or visual clutter. A full-bleed deep malachite-spruce shell anchors the workspace over cool mineral paper in light mode and deep taiga basalt in dark mode, keeping Russian study sentences and audio controls immediately reachable above the fold on both desktop and mobile viewports.\n\nTypography and color carry pedagogical meaning rather than decoration. Interface chrome, Spanish instructions, and tabular counts live in crisp geometric sans-serif, while Russian study dialogues and graded reading passages switch to a generous serif face calibrated for Cyrillic combining acute stress marks (U+0301). The two studio voices are separated cleanly from the primary malachite UI accent using dedicated Rowan Berry and Neva Cobalt voice identities.",
+    "keyCharacteristics": [
+      "Full-bleed deep malachite-spruce header shell (#12352E light / #0D1E1B dark) establishing strong top-of-page hierarchy without inflating mobile height.",
+      "Bilingual script sheets and graded reading sheets built from hairline-separated rows rather than repetitive individual cards or side-tab stripe bars.",
+      "Strict separation between UI accent (Ural Malachite / Luminous Sea-Jade) and the two studio voices (Rowan Berry for А́нна, Neva Cobalt for Макси́м).",
+      "Full WCAG 2.1 AA+ compliance across light, dark, and Windows Forced Colors modes, with minimum 0.8125rem (13px) metadata sizing and 24px–44px touch targets."
+    ],
+    "rules": [
+      {
+        "name": "The Two-Voice Separation Rule",
+        "body": "Never use the primary malachite UI accent to identify speakers, and never use Rowan Berry or Neva Cobalt for general UI buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Full-Border Notice Rule",
+        "body": "Status callouts always use a full 1px semantic border paired with a soft semantic wash (--ok-bg, --warn-bg, --danger-bg), never a vertical side stripe.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed-Scale Operate Rule",
+        "body": "Keep headings on fixed rem sizes rather than fluid clamp() scaling so workbench controls and titles stay predictable across desktop and mobile.",
+        "section": "typography"
+      },
+      {
+        "name": "The Reading-Only Serif Rule",
+        "body": "Apply PT Serif strictly to Russian reading passages and dialogue lines; compact Russian word tiles, speaker pills, and buttons remain in Golos Text.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-Sheet Rule",
+        "body": "Resting study containers stay flat with 1px borders; depth comes from surface step (#F3F5F2 vs #FFFFFF vs #E8ECE8) rather than shadows.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No-Nested-Cards Rule",
+        "body": "Inspector sub-blocks and reading/dialogue rows separate with horizontal 1px hairlines inside a single outer sheet rather than nesting bordered cards inside cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve 1px full-perimeter borders and semantic washes on notices, disclosures, and speaking highlights.",
+      "Do test both 1440×900 desktop and 390×844 mobile in light and dark schemes to keep Dialogue Turn 1 above the fold and horizontal overflow at zero.",
+      "Do keep PT Serif scoped strictly to Russian reading display sentences and tokens, with Golos Text handling all UI chrome and tabular numbers.",
+      "Do keep .select-inline declared after .select and maintain @media (forced-colors: active) and @media (prefers-reduced-motion: reduce) fallbacks."
+    ],
+    "donts": [
+      "Don't add one-sided vertical accent stripes (border-inline-start bars) to cards, turns, disclosures, or notices.",
+      "Don't use filter: brightness(...) for hover states; always use explicit --hover and --accent-hover tokens.",
+      "Don't nest bordered cards inside outer cards (such as quiz blocks inside the sticky inspector or sample cards inside disclosures).",
+      "Don't render metadata or badge text smaller than 0.8125rem (13px) or introduce gamified streaks, XP, or arbitrary decorative metrics."
+    ]
+  }
+}

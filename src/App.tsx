@@ -307,85 +307,88 @@ export default function App() {
       </div>
 
       <header className="app-header">
-        <div className="app-header-main">
-          <div className="brand">
-            <span className="brand-name">moray</span>
+        <div className="app-header-inner">
+          <div className="app-header-main">
+            <div className="brand">
+              <span className="brand-name">moray</span>
+            </div>
+
+            <nav aria-label="Secciones principales" className="section-switcher">
+              <button
+                type="button"
+                aria-current={topSection === 'conversational' ? 'page' : undefined}
+                className="nav-pill"
+                onClick={() => setTopSection('conversational')}
+              >
+                Ruso conversacional
+              </button>
+              <button
+                type="button"
+                aria-current={topSection === 'grammar' ? 'page' : undefined}
+                className="nav-pill"
+                onClick={() => setTopSection('grammar')}
+              >
+                Gramática
+              </button>
+            </nav>
           </div>
 
-          <nav aria-label="Secciones principales" className="section-switcher">
+          <div className="topbar-actions">
             <button
               type="button"
-              aria-current={topSection === 'conversational' ? 'page' : undefined}
-              className="nav-pill"
-              onClick={() => setTopSection('conversational')}
+              className="btn btn-compact btn-utility"
+              aria-label="Tabla de casos"
+              title="Tabla de casos"
+              onClick={() => {
+                setDialogTab('cases');
+                setDialogOpen(true);
+              }}
             >
-              Ruso conversacional
+              Casos
             </button>
             <button
               type="button"
-              aria-current={topSection === 'grammar' ? 'page' : undefined}
-              className="nav-pill"
-              onClick={() => setTopSection('grammar')}
+              className="btn btn-compact btn-utility"
+              aria-label="Ajustes y respaldo"
+              title="Ajustes y respaldo"
+              onClick={() => {
+                setDialogTab('settings');
+                setDialogOpen(true);
+              }}
             >
-              Gramática
+              Ajustes
             </button>
-          </nav>
-        </div>
-
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className="btn btn-compact btn-utility"
-            aria-label="Tabla de casos"
-            title="Tabla de casos"
-            onClick={() => {
-              setDialogTab('cases');
-              setDialogOpen(true);
-            }}
-          >
-            Casos
-          </button>
-          <button
-            type="button"
-            className="btn btn-compact btn-utility"
-            aria-label="Ajustes y respaldo"
-            title="Ajustes y respaldo"
-            onClick={() => {
-              setDialogTab('settings');
-              setDialogOpen(true);
-            }}
-          >
-            Ajustes
-          </button>
-          <button
-            type="button"
-            className={`btn btn-compact ${tutorOpen ? 'btn-active' : 'btn-primary'}`}
-            aria-expanded={tutorOpen}
-            aria-label={tutorOpen ? 'Ocultar Tutor MiniMax' : 'Abrir Tutor MiniMax'}
-            onClick={() => setTutorOpen((v) => !v)}
-          >
-            {tutorOpen ? 'Ocultar tutor' : 'Tutor'}
-          </button>
+            <button
+              type="button"
+              className={`btn btn-compact ${tutorOpen ? 'btn-active' : 'btn-primary'}`}
+              aria-expanded={tutorOpen}
+              aria-label={tutorOpen ? 'Ocultar Tutor MiniMax' : 'Abrir Tutor MiniMax'}
+              onClick={() => setTutorOpen((v) => !v)}
+            >
+              {tutorOpen ? 'Ocultar tutor' : 'Tutor'}
+            </button>
+          </div>
         </div>
       </header>
 
-      {topSection === 'grammar' && (
-        <nav aria-label="Módulos de gramática" className="subnav-strip rail-scroll">
-          {GRAMMAR_SECTION_META.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={grammarSection === item.id ? 'page' : undefined}
-              className="nav-pill"
-              onClick={() => setGrammarSection(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      )}
+      <div className="app-body">
+        {topSection === 'grammar' && (
+          <nav aria-label="Módulos de gramática" className="subnav-strip rail-scroll">
+            {GRAMMAR_SECTION_META.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={grammarSection === item.id ? 'page' : undefined}
+                className="nav-pill"
+                onClick={() => setGrammarSection(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        )}
 
-      <div className={`workspace-grid ${tutorOpen ? 'with-tutor' : ''}`}>
+        <div className={`workspace-grid ${tutorOpen ? 'with-tutor' : ''}`}>
         <main id="main-content" tabIndex={-1}>
           {!ready ? (
             <div className="surface-card">
@@ -491,6 +494,7 @@ export default function App() {
           onClearContext={() => setTutorCtx(null)}
           onOutputLogged={(minutes) => logStrand('output', minutes, 'Micro-output con Tutor MiniMax')}
         />
+        </div>
       </div>
 
       <ReferenceDialog

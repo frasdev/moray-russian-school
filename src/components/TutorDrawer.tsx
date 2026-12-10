@@ -86,8 +86,8 @@ export function TutorDrawer({
   };
 
   return (
-    <aside aria-label="Tutor y corrector MiniMax" className="surface-card tutor-drawer">
-      <div className="row-between">
+    <aside aria-label="Tutor y corrector MiniMax" className="tutor-drawer">
+      <div className="tutor-drawer-head">
         <div>
           <h2>Tutor / Corrector MiniMax</h2>
           <p className="muted">
@@ -117,7 +117,7 @@ export function TutorDrawer({
       )}
 
       {context && (
-        <div className="card-subtle">
+        <div className="tutor-panel-box">
           <div className="row-between">
             <span className="badge">{context.lessonTitle || 'Contexto activo'}</span>
             <button type="button" className="btn btn-compact" onClick={onClearContext}>
@@ -177,7 +177,7 @@ export function TutorDrawer({
       )}
 
       {reply && (
-        <div className="card-subtle">
+        <div className="tutor-panel-box">
           <h3>Respuesta del Tutor</h3>
           <div className="tutor-reply">{reply}</div>
         </div>

@@ -28,7 +28,8 @@ export function TodayDashboard({
 
   const blocks = [
     {
-      title: '1. Recuperación contextual FSRS',
+      step: '01',
+      title: 'Recuperación contextual FSRS',
       minutes: is15m ? '5 min' : '8 min',
       strand: 'language_focused' as StrandType,
       badge:
@@ -42,9 +43,10 @@ export function TodayDashboard({
       target: 'srs' as AppSection,
     },
     {
+      step: '02',
       title: settings.phase0Completed
-        ? '2. Processing Instruction (Casos y Aspecto)'
-        : '2. Fase 0 · Cirílico + Laboratorio HVPT',
+        ? 'Processing Instruction (Casos y Aspecto)'
+        : 'Fase 0 · Cirílico + Laboratorio HVPT',
       minutes: is15m ? '5 min' : '7 min',
       strand: 'language_focused' as StrandType,
       badge: settings.phase0Completed ? 'Fase 1 activa' : 'Tu punto de partida',
@@ -55,7 +57,8 @@ export function TodayDashboard({
       target: (settings.phase0Completed ? 'pi' : 'phase0') as AppSection,
     },
     {
-      title: '3. Input graduado con acentos e inspector',
+      step: '03',
+      title: 'Input graduado con acentos e inspector',
       minutes: is15m ? '5 min' : '10 min',
       strand: 'input' as StrandType,
       badge: 'Meaning-focused',
@@ -64,7 +67,8 @@ export function TodayDashboard({
       target: 'reader' as AppSection,
     },
     {
-      title: '4. Fluidez y micro-output con Tutor MiniMax',
+      step: '04',
+      title: 'Fluidez y micro-output con Tutor MiniMax',
       minutes: is15m ? 'Opcional' : '5 min',
       strand: 'output' as StrandType,
       badge: 'Output / Fluidez',
@@ -81,7 +85,7 @@ export function TodayDashboard({
         <div>
           <h1 id="today-heading">Plan de estudio hoy · Nivel inicial (0 → A1)</h1>
           <p className="muted">
-            Equilibrio inspirado en los Cuatro Pilares de Nation, sin rachas ni puntos artificiales. Hoy registrados: <strong>{todayMinutes} min</strong>.
+            Equilibrio inspirado en los Cuatro Pilares de Nation, sin rachas ni puntos artificiales. Hoy registrados: <strong className="tabular-nums">{todayMinutes} min</strong>.
           </p>
         </div>
 
@@ -116,14 +120,19 @@ export function TodayDashboard({
 
       <div className="grid-2">
         {blocks.map((block) => (
-          <article className="surface-card chunk-card" key={block.title}>
-            <div className="row-between">
-              <h2>{block.title}</h2>
-              <span className="badge">{block.minutes}</span>
+          <article className="surface-card step-card" key={block.step}>
+            <div className="step-card-head">
+              <div className="step-title-group">
+                <span className="step-index" aria-hidden="true">
+                  {block.step}
+                </span>
+                <h2>{block.title}</h2>
+              </div>
+              <span className="step-time">{block.minutes}</span>
             </div>
             <p className="muted">{block.desc}</p>
             <div className="chunk-card-footer row-between">
-              <span className="badge">{block.badge}</span>
+              <span className="step-meta">{block.badge}</span>
               <div className="row-wrap">
                 <button
                   type="button"
@@ -152,7 +161,7 @@ export function TodayDashboard({
         ))}
       </div>
 
-      <details className="disclosure" aria-labelledby="voice-preview-heading">
+      <details className="disclosure disclosure-hairline" aria-labelledby="voice-preview-heading">
         <summary id="voice-preview-heading">
           Prueba de voz local · F5-TTS-Russian (273 clips y 3 muestras) · Local GPU
         </summary>
@@ -161,12 +170,12 @@ export function TodayDashboard({
             Voces de referencia locales en tu RTX 4060 Ti con marca explícita de acento (<code>+</code>). Todo el corpus (273 clips y 3 muestras) está pregenerado en caché local.
           </p>
 
-          <div className="stack">
+          <div className="voice-sample-list">
             {F5_VOICE_SAMPLES.map((sample) => (
-              <div className="surface-card" key={sample.id}>
+              <div className="voice-sample-row" key={sample.id}>
                 <div className="row-between">
                   <h3>{sample.label}</h3>
-                  <span className="badge">{sample.id}</span>
+                  <span className="step-meta">{sample.id}</span>
                 </div>
                 <p className="ru-display" lang="ru">{sample.textRu}</p>
                 <p className="muted">

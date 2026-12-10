@@ -12,10 +12,10 @@ import { PronunciationRecorder } from './PronunciationRecorder';
 type UnitModeTab = 'dialogue' | 'chunks' | 'builder' | 'listen';
 
 const UNIT_SHORT_TITLES: Record<string, string> = {
-  'conv-u1': '1. Presentarse',
-  'conv-u2': '2. Preguntas',
-  'conv-u3': '3. Vida y rutina',
-  'conv-u4': '4. Pedir y reaccionar',
+  'conv-u1': 'Presentarse',
+  'conv-u2': 'Preguntas',
+  'conv-u3': 'Vida y rutina',
+  'conv-u4': 'Pedir y reaccionar',
 };
 
 const MODE_TABS: Array<{ id: UnitModeTab; label: string }> = [
@@ -313,7 +313,7 @@ export function ConversationalView({
         </ul>
       </div>
 
-      <div className="rail-scroll" role="group" aria-label="Unidades de conversación">
+      <div className="rail-scroll unit-rail" role="group" aria-label="Unidades de conversación">
         {CONVERSATION_UNITS.map((unit) => {
           const active = selectedView === unit.id;
           return (
@@ -321,20 +321,26 @@ export function ConversationalView({
               key={unit.id}
               type="button"
               aria-pressed={active}
-              className={`btn btn-compact btn-choice ${active ? 'is-selected' : ''}`}
+              className={`unit-chip ${active ? 'is-selected' : ''}`}
               onClick={() => handleSelectUnitOrCombinator(unit.id)}
             >
-              {UNIT_SHORT_TITLES[unit.id] ?? `${unit.order}. ${unit.titleEs}`}
+              <span className="unit-chip-index" aria-hidden="true">
+                {String(unit.order).padStart(2, '0')}
+              </span>
+              <span>{UNIT_SHORT_TITLES[unit.id] ?? unit.titleEs}</span>
             </button>
           );
         })}
         <button
           type="button"
           aria-pressed={isCombinator}
-          className={`btn btn-compact btn-choice ${isCombinator ? 'is-selected' : ''}`}
+          className={`unit-chip ${isCombinator ? 'is-selected' : ''}`}
           onClick={() => handleSelectUnitOrCombinator('combinator')}
         >
-          Combinador libre
+          <span className="unit-chip-index" aria-hidden="true">
+            5×4
+          </span>
+          <span>Combinador libre</span>
         </button>
       </div>
 
@@ -545,83 +551,92 @@ export function ConversationalView({
                 </div>
 
                 <div className="row-wrap hide-sm">
-                  <span className="speaker-chip" data-speaker="female_studio">
+                  <span className="speaker-pill" data-speaker="female_studio">
                     <span className="speaker-dot" aria-hidden="true" />
-                    <span lang="ru">{dialogueSpeakers.female.ru}</span>{' '}
-                    <span className="muted">({dialogueSpeakers.female.es})</span>
+                    <strong lang="ru">{dialogueSpeakers.female.ru}</strong>
+                    <span className="speaker-es">· {dialogueSpeakers.female.es}</span>
                   </span>
-                  <span className="speaker-chip" data-speaker="male_studio">
+                  <span className="speaker-pill" data-speaker="male_studio">
                     <span className="speaker-dot" aria-hidden="true" />
-                    <span lang="ru">{dialogueSpeakers.male.ru}</span>{' '}
-                    <span className="muted">({dialogueSpeakers.male.es})</span>
+                    <strong lang="ru">{dialogueSpeakers.male.ru}</strong>
+                    <span className="speaker-es">· {dialogueSpeakers.male.es}</span>
                   </span>
                 </div>
               </div>
 
-              {activeUnit.dialogue.map((line, idx) => {
-                const recorderOpen = activeRecorderId === line.id;
-                const isSpeakingNow = activeDialogueTurnId === line.id;
-                return (
-                  <article
-                    key={line.id}
-                    data-speaker={line.speaker}
-                    className={`surface-card dialogue-turn ${isSpeakingNow ? 'is-speaking' : ''}`}
-                  >
-                    <div className="row-between">
-                      <span className="speaker-chip" data-speaker={line.speaker}>
-                        <span className="speaker-dot" aria-hidden="true" />
-                        <strong lang="ru">{line.speakerName}</strong>{' '}
-                        <span className="muted">({line.speakerNameEs})</span>
-                      </span>
-                      <div className="row-wrap">
-                        <button
-                          type="button"
-                          className="btn btn-icon"
-                          aria-label={`Escuchar turno ${idx + 1}: ${line.speakerName} (${line.speakerNameEs})`}
-                          title="Escuchar"
-                          onClick={() => void playClip(line.audioUrl, line.textRu, playbackRate)}
-                        >
-                          <SpeakerIcon />
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn btn-icon btn-choice ${recorderOpen ? 'is-selected' : ''}`}
-                          aria-label={
-                            recorderOpen
-                              ? `Cerrar práctica de voz del turno ${idx + 1}`
-                              : `Practicar mi voz en turno ${idx + 1}`
-                          }
-                          title={recorderOpen ? 'Cerrar práctica de voz' : 'Practicar mi voz'}
-                          aria-expanded={recorderOpen}
-                          onClick={() =>
-                            setActiveRecorderId(recorderOpen ? null : line.id)
-                          }
-                        >
-                          <MicIcon />
-                        </button>
+              <div className="surface-card dialogue-sheet">
+                {activeUnit.dialogue.map((line, idx) => {
+                  const recorderOpen = activeRecorderId === line.id;
+                  const isSpeakingNow = activeDialogueTurnId === line.id;
+                  return (
+                    <article
+                      key={line.id}
+                      data-speaker={line.speaker}
+                      className={`dialogue-turn ${isSpeakingNow ? 'is-speaking' : ''}`}
+                    >
+                      <div className="dialogue-turn-head">
+                        <div className="row-wrap">
+                          <span className="turn-index" aria-hidden="true">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <span className="speaker-pill" data-speaker={line.speaker}>
+                            <span className="speaker-dot" aria-hidden="true" />
+                            <strong lang="ru">{line.speakerName}</strong>
+                            <span className="speaker-es">· {line.speakerNameEs}</span>
+                          </span>
+                        </div>
+                        <div className="row-wrap">
+                          <button
+                            type="button"
+                            className="btn btn-icon"
+                            aria-label={`Escuchar turno ${idx + 1}: ${line.speakerName} (${line.speakerNameEs})`}
+                            title="Escuchar"
+                            onClick={() => void playClip(line.audioUrl, line.textRu, playbackRate)}
+                          >
+                            <SpeakerIcon />
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn btn-icon btn-choice ${recorderOpen ? 'is-selected' : ''}`}
+                            aria-label={
+                              recorderOpen
+                                ? `Cerrar práctica de voz del turno ${idx + 1}`
+                                : `Practicar mi voz en turno ${idx + 1}`
+                            }
+                            title={recorderOpen ? 'Cerrar práctica de voz' : 'Practicar mi voz'}
+                            aria-expanded={recorderOpen}
+                            onClick={() =>
+                              setActiveRecorderId(recorderOpen ? null : line.id)
+                            }
+                          >
+                            <MicIcon />
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
-                    <p className="ru-display" lang="ru">
-                      {line.textRu}
-                    </p>
-                    {showPhonetics && <p className="pron-guide">{line.pronEs}</p>}
-                    <p>{line.translationEs}</p>
-                    {line.noteEs && <p className="muted">{line.noteEs}</p>}
+                      <div className="dialogue-turn-body">
+                        <p className="ru-display" lang="ru">
+                          {line.textRu}
+                        </p>
+                        {showPhonetics && <p className="pron-guide">{line.pronEs}</p>}
+                        <p className="dialogue-translation">{line.translationEs}</p>
+                        {line.noteEs && <p className="muted">{line.noteEs}</p>}
 
-                    {recorderOpen && (
-                      <PronunciationRecorder
-                        key={line.id}
-                        targetTextRu={line.textRu}
-                        targetAudioUrl={line.audioUrl}
-                        onEvaluated={() =>
-                          void onLogStrand('output', 1, `Diálogo ${line.id}`)
-                        }
-                      />
-                    )}
-                  </article>
-                );
-              })}
+                        {recorderOpen && (
+                          <PronunciationRecorder
+                            key={line.id}
+                            targetTextRu={line.textRu}
+                            targetAudioUrl={line.audioUrl}
+                            onEvaluated={() =>
+                              void onLogStrand('output', 1, `Diálogo ${line.id}`)
+                            }
+                          />
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -634,6 +649,10 @@ export function ConversationalView({
             <div className="grid-2">
               {activeUnit.chunks.map((chunk) => {
                 const recorderOpen = activeRecorderId === chunk.id;
+                const chunkSpeaker =
+                  chunk.voice === 'female_studio'
+                    ? dialogueSpeakers.female
+                    : dialogueSpeakers.male;
                 return (
                   <article
                     key={chunk.id}
@@ -641,6 +660,11 @@ export function ConversationalView({
                     className="surface-card chunk-card"
                   >
                     <div className="chunk-card-head">
+                      <span className="speaker-pill" data-speaker={chunk.voice}>
+                        <span className="speaker-dot" aria-hidden="true" />
+                        <strong lang="ru">{chunkSpeaker.ru}</strong>
+                        <span className="speaker-es">· {chunkSpeaker.es}</span>
+                      </span>
                       <div className="row-wrap">
                         <button
                           type="button"

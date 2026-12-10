@@ -3,7 +3,7 @@ import { STORIES } from '../data/stories';
 import { playRussianClip, stopActiveAudio } from '../lib/audio';
 import { computeCoverage, formatWordForMode, normalizeLemma, stripStress } from '../lib/text';
 import type { LemmaStatus, StorySentence, StoryToken, StressMode } from '../types';
-import { SpeakerIcon } from './Icons';
+import { SpeakerIcon, StopIcon } from './Icons';
 
 interface ReaderViewProps {
   stressMode: StressMode;
@@ -196,10 +196,10 @@ export function ReaderView({
       )}
 
       <div className="reader-layout">
-        <div className="stack">
-          <div className="view-stack">
+        <article className="surface-card reader-sheet">
+          <div className="reader-sheet-head">
             <div className="row-between">
-              <h2 lang="ru">
+              <h2 className="reader-story-title" lang="ru">
                 {effectiveMode === 'hidden' ? stripStress(story.titleRu) : story.titleRu}
               </h2>
               {fluencyStartMs === null ? (
@@ -213,59 +213,62 @@ export function ReaderView({
               )}
             </div>
             <p className="muted">{story.targetNoteEs}</p>
-
-            <div className="stack">
-              {story.sentences.map((sentence, idx) => (
-                <div className="card" key={sentence.id}>
-                  <div className="row-between">
-                    <div className="ru-display">
-                      {sentence.tokens.map((tok, i) => {
-                        const status = lemmaStates[normalizeLemma(tok.lemma)] ?? 'unknown';
-                        const isSelected =
-                          selectedWord?.sentence.id === sentence.id &&
-                          selectedWord?.token === tok;
-                        return (
-                          <button
-                            key={`${sentence.id}-${i}`}
-                            type="button"
-                            lang="ru"
-                            data-status={status}
-                            data-selected={isSelected ? 'true' : 'false'}
-                            className="ru-token"
-                            onClick={() => setSelectedWord({ sentence, token: tok })}
-                          >
-                            {formatWordForMode(tok.surface, status, effectiveMode)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div className="row-between">
-                    <span className="muted">{sentence.translationEs}</span>
-                    <div className="row-wrap">
-                      <button
-                        type="button"
-                        className="btn btn-compact"
-                        aria-label={`Escuchar frase ${idx + 1}`}
-                        onClick={() => void handlePlaySentence(sentence)}
-                      >
-                        <SpeakerIcon /> Escuchar frase
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-compact"
-                        aria-label={`Detener frase ${idx + 1}`}
-                        onClick={stopActiveAudio}
-                      >
-                        Detener
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
-        </div>
+
+          <div className="reader-sentences">
+            {story.sentences.map((sentence, idx) => (
+              <div className="reader-sentence-row" key={sentence.id}>
+                <span className="reader-sentence-index" aria-hidden="true">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <div className="reader-sentence-content">
+                  <div className="ru-display reader-sentence-text">
+                    {sentence.tokens.map((tok, i) => {
+                      const status = lemmaStates[normalizeLemma(tok.lemma)] ?? 'unknown';
+                      const isSelected =
+                        selectedWord?.sentence.id === sentence.id &&
+                        selectedWord?.token === tok;
+                      return (
+                        <button
+                          key={`${sentence.id}-${i}`}
+                          type="button"
+                          lang="ru"
+                          data-status={status}
+                          data-selected={isSelected ? 'true' : 'false'}
+                          className="ru-token"
+                          onClick={() => setSelectedWord({ sentence, token: tok })}
+                        >
+                          {formatWordForMode(tok.surface, status, effectiveMode)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="reader-translation">{sentence.translationEs}</p>
+                </div>
+                <div className="reader-sentence-actions">
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-utility"
+                    aria-label={`Escuchar frase ${idx + 1}`}
+                    title={`Escuchar frase ${idx + 1}`}
+                    onClick={() => void handlePlaySentence(sentence)}
+                  >
+                    <SpeakerIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-utility"
+                    aria-label={`Detener frase ${idx + 1}`}
+                    title={`Detener frase ${idx + 1}`}
+                    onClick={stopActiveAudio}
+                  >
+                    <StopIcon />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
 
         <aside aria-label="Inspector morfológico" className="surface-card reader-inspector">
           <h2>Inspector morfológico</h2>
@@ -359,8 +362,8 @@ export function ReaderView({
             </div>
           )}
 
-          <div className="card mt-sm">
-            <h3>Chequeo de comprensión real</h3>
+          <section className="inspector-quiz" aria-labelledby="reader-quiz-heading">
+            <h3 id="reader-quiz-heading">Chequeo de comprensión real</h3>
             {measuredWpm !== null && (
               <p className="muted">
                 Lectura medida: <strong>{measuredWpm} PPM</strong>. Responde al menos con 80 % de acierto para validar la velocidad.
@@ -398,7 +401,7 @@ export function ReaderView({
             >
               Comprobar comprensión
             </button>
-          </div>
+          </section>
         </aside>
       </div>
     </section>
