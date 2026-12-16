@@ -6,7 +6,7 @@ import {
 } from '../data/conversations';
 import { playRussianClip, playRussianClipAndWait, stopActiveAudio } from '../lib/audio';
 import type { BuilderTile, StrandType } from '../types';
-import { MicIcon, SpeakerIcon, StopIcon } from './Icons';
+import { SpeakerIcon, StopIcon } from './Icons';
 import { PronunciationRecorder } from './PronunciationRecorder';
 
 type UnitModeTab = 'dialogue' | 'chunks' | 'builder' | 'listen';
@@ -79,7 +79,6 @@ export function ConversationalView({
   const [selectedView, setSelectedView] = useState<string>(CONVERSATION_UNITS[0].id);
   const [modeTab, setModeTab] = useState<UnitModeTab>('dialogue');
   const [playbackRate, setPlaybackRate] = useState<0.85 | 1>(1);
-  const [activeRecorderId, setActiveRecorderId] = useState<string | null>(null);
   const [playingDialogueSeq, setPlayingDialogueSeq] = useState(false);
   const [activeDialogueTurnId, setActiveDialogueTurnId] = useState<string | null>(null);
   const [audioNote, setAudioNote] = useState<string | null>(null);
@@ -136,10 +135,14 @@ export function ConversationalView({
     };
   }, [activeUnit]);
 
-  const stopDialogueAndAudio = () => {
+  const cancelDialogueSeq = () => {
     dialogueSeqRef.current += 1;
     setPlayingDialogueSeq(false);
     setActiveDialogueTurnId(null);
+  };
+
+  const stopDialogueAndAudio = () => {
+    cancelDialogueSeq();
     stopActiveAudio();
     setAudioNote(null);
   };
@@ -154,13 +157,11 @@ export function ConversationalView({
     setPlacedTileUids([]);
     setBuilderChecked(false);
     setBuilderPassed(false);
-    setActiveRecorderId(null);
   };
 
   const handleSelectUnitOrCombinator = (nextView: string) => {
     stopDialogueAndAudio();
     setSelectedView(nextView);
-    setActiveRecorderId(null);
     setBuilderIdx(0);
     resetBuilderState();
     setListenIdx(0);
@@ -169,7 +170,6 @@ export function ConversationalView({
   const switchModeTab = (nextTab: UnitModeTab, focusTab = false) => {
     stopDialogueAndAudio();
     setModeTab(nextTab);
-    setActiveRecorderId(null);
     if (focusTab) {
       tabRefs.current[nextTab]?.focus();
     }
@@ -193,9 +193,7 @@ export function ConversationalView({
   };
 
   const playClip = async (url: string, textRu: string, rate: 0.85 | 1 = playbackRate) => {
-    dialogueSeqRef.current += 1;
-    setPlayingDialogueSeq(false);
-    setActiveDialogueTurnId(null);
+    cancelDialogueSeq();
     const res = await playRussianClip(url, textRu, rate);
     // Solo los avisos reales (fallback/no disponible) abren el .notice: evita CLS en cada clic.
     if (res.source === 'cached_f5_tts' || res.source === 'aborted') setAudioNote(null);
@@ -413,44 +411,20 @@ export function ConversationalView({
           </div>
 
           <article className="surface-card combinator-stage">
-            <div className="row-between">
-              <div className="stack">
-                <p className="ru-display" lang="ru">
-                  <strong>{activeEnding.fullTextRu}</strong>
-                </p>
-                {showPhonetics && <p className="pron-guide">{activeEnding.fullPronEs}</p>}
-                <p>{activeEnding.fullTranslationEs}</p>
-              </div>
-              <div className="row-wrap">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-icon"
-                  aria-label="Escuchar frase (1.0x)"
-                  title="Escuchar frase (1.0x)"
-                  onClick={() =>
-                    void playClip(activeEnding.audioUrl, activeEnding.fullTextRu, 1)
-                  }
-                >
-                  <SpeakerIcon />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-compact"
-                  aria-label="Escuchar frase despacio (0.85x)"
-                  title="Escuchar despacio (0.85x)"
-                  onClick={() =>
-                    void playClip(activeEnding.audioUrl, activeEnding.fullTextRu, 0.85)
-                  }
-                >
-                  0.85x
-                </button>
-              </div>
+            <div className="stack">
+              <p className="ru-display" lang="ru">
+                <strong>{activeEnding.fullTextRu}</strong>
+              </p>
+              {showPhonetics && <p className="pron-guide">{activeEnding.fullPronEs}</p>}
+              <p>{activeEnding.fullTranslationEs}</p>
             </div>
 
             <PronunciationRecorder
               key={activeEnding.fullId}
               targetTextRu={activeEnding.fullTextRu}
+              contextLabel={activeEnding.fullTranslationEs}
               targetAudioUrl={activeEnding.audioUrl}
+              onBeforeAudio={cancelDialogueSeq}
               onEvaluated={() => void onLogStrand('output', 1, `Combinador ${activeEnding.fullId}`)}
             />
           </article>
@@ -566,7 +540,6 @@ export function ConversationalView({
 
               <div className="surface-card dialogue-sheet">
                 {activeUnit.dialogue.map((line, idx) => {
-                  const recorderOpen = activeRecorderId === line.id;
                   const isSpeakingNow = activeDialogueTurnId === line.id;
                   return (
                     <article
@@ -585,33 +558,6 @@ export function ConversationalView({
                             <span className="speaker-es">· {line.speakerNameEs}</span>
                           </span>
                         </div>
-                        <div className="row-wrap">
-                          <button
-                            type="button"
-                            className="btn btn-icon"
-                            aria-label={`Escuchar turno ${idx + 1}: ${line.speakerName} (${line.speakerNameEs})`}
-                            title="Escuchar"
-                            onClick={() => void playClip(line.audioUrl, line.textRu, playbackRate)}
-                          >
-                            <SpeakerIcon />
-                          </button>
-                          <button
-                            type="button"
-                            className={`btn btn-icon btn-choice ${recorderOpen ? 'is-selected' : ''}`}
-                            aria-label={
-                              recorderOpen
-                                ? `Cerrar práctica de voz del turno ${idx + 1}`
-                                : `Practicar mi voz en turno ${idx + 1}`
-                            }
-                            title={recorderOpen ? 'Cerrar práctica de voz' : 'Practicar mi voz'}
-                            aria-expanded={recorderOpen}
-                            onClick={() =>
-                              setActiveRecorderId(recorderOpen ? null : line.id)
-                            }
-                          >
-                            <MicIcon />
-                          </button>
-                        </div>
                       </div>
 
                       <div className="dialogue-turn-body">
@@ -622,16 +568,16 @@ export function ConversationalView({
                         <p className="dialogue-translation">{line.translationEs}</p>
                         {line.noteEs && <p className="muted">{line.noteEs}</p>}
 
-                        {recorderOpen && (
-                          <PronunciationRecorder
-                            key={line.id}
-                            targetTextRu={line.textRu}
-                            targetAudioUrl={line.audioUrl}
-                            onEvaluated={() =>
-                              void onLogStrand('output', 1, `Diálogo ${line.id}`)
-                            }
-                          />
-                        )}
+                        <PronunciationRecorder
+                          key={line.id}
+                          targetTextRu={line.textRu}
+                          contextLabel={`turno ${idx + 1} (${line.speakerNameEs})`}
+                          targetAudioUrl={line.audioUrl}
+                          onBeforeAudio={cancelDialogueSeq}
+                          onEvaluated={() =>
+                            void onLogStrand('output', 1, `Diálogo ${line.id}`)
+                          }
+                        />
                       </div>
                     </article>
                   );
@@ -648,7 +594,6 @@ export function ConversationalView({
           >
             <div className="grid-2">
               {activeUnit.chunks.map((chunk) => {
-                const recorderOpen = activeRecorderId === chunk.id;
                 const chunkSpeaker =
                   chunk.voice === 'female_studio'
                     ? dialogueSpeakers.female
@@ -665,42 +610,6 @@ export function ConversationalView({
                         <strong lang="ru">{chunkSpeaker.ru}</strong>
                         <span className="speaker-es">· {chunkSpeaker.es}</span>
                       </span>
-                      <div className="row-wrap">
-                        <button
-                          type="button"
-                          className="btn btn-icon"
-                          aria-label={`Escuchar bloque: ${chunk.meaningEs} (1.0x)`}
-                          title="Escuchar (1.0x)"
-                          onClick={() => void playClip(chunk.audioUrl, chunk.textRu, 1)}
-                        >
-                          <SpeakerIcon />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-compact"
-                          aria-label={`Escuchar bloque despacio: ${chunk.meaningEs} (0.85x)`}
-                          title="Escuchar despacio (0.85x)"
-                          onClick={() => void playClip(chunk.audioUrl, chunk.textRu, 0.85)}
-                        >
-                          0.85x
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn btn-icon btn-choice ${recorderOpen ? 'is-selected' : ''}`}
-                          aria-label={
-                            recorderOpen
-                              ? `Cerrar práctica de voz: ${chunk.meaningEs}`
-                              : `Practicar mi voz: ${chunk.meaningEs}`
-                          }
-                          title={recorderOpen ? 'Cerrar práctica de voz' : 'Practicar mi voz'}
-                          aria-expanded={recorderOpen}
-                          onClick={() =>
-                            setActiveRecorderId(recorderOpen ? null : chunk.id)
-                          }
-                        >
-                          <MicIcon />
-                        </button>
-                      </div>
                     </div>
 
                     <p className="ru-display" lang="ru">
@@ -728,16 +637,16 @@ export function ConversationalView({
                       </button>
                     </div>
 
-                    {recorderOpen && (
-                      <PronunciationRecorder
-                        key={chunk.id}
-                        targetTextRu={chunk.textRu}
-                        targetAudioUrl={chunk.audioUrl}
-                        onEvaluated={() =>
-                          void onLogStrand('output', 1, `Chunk ${chunk.id}`)
-                        }
-                      />
-                    )}
+                    <PronunciationRecorder
+                      key={chunk.id}
+                      targetTextRu={chunk.textRu}
+                      contextLabel={chunk.meaningEs}
+                      targetAudioUrl={chunk.audioUrl}
+                      onBeforeAudio={cancelDialogueSeq}
+                      onEvaluated={() =>
+                        void onLogStrand('output', 1, `Chunk ${chunk.id}`)
+                      }
+                    />
                   </article>
                 );
               })}

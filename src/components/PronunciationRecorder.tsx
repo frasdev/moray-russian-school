@@ -34,7 +34,9 @@ interface PronunciationEvalResponse {
 interface PronunciationRecorderProps {
   targetTextRu: string;
   targetLabel?: string;
+  contextLabel?: string;
   targetAudioUrl?: string;
+  onBeforeAudio?: () => void;
   onEvaluated?: (scorePct: number) => void;
 }
 
@@ -71,7 +73,9 @@ async function blobToBase64(blob: Blob): Promise<string> {
 export function PronunciationRecorder({
   targetTextRu,
   targetLabel,
+  contextLabel,
   targetAudioUrl,
+  onBeforeAudio,
   onEvaluated,
 }: PronunciationRecorderProps) {
   const [health, setHealth] = useState<PronunciationHealth | null>(() =>
@@ -242,6 +246,7 @@ export function PronunciationRecorder({
   const startRecording = async () => {
     if (startingRef.current) return;
     startingRef.current = true;
+    onBeforeAudio?.();
     stopActiveAudio();
     stopOwnPlayback();
     setErrorMsg(null);
@@ -429,9 +434,12 @@ export function PronunciationRecorder({
             <button
               type="button"
               className="btn btn-icon"
-              aria-label="Escuchar objetivo (1.0x)"
+              aria-label={
+                contextLabel ? `Escuchar ${contextLabel} (1.0x)` : 'Escuchar objetivo (1.0x)'
+              }
               title="Escuchar objetivo (1.0x)"
               onClick={() => {
+                onBeforeAudio?.();
                 stopOwnPlayback();
                 void playRussianClip(targetAudioUrl, targetTextRu, 1);
               }}
@@ -441,9 +449,14 @@ export function PronunciationRecorder({
             <button
               type="button"
               className="btn btn-compact"
-              aria-label="Escuchar objetivo despacio (0.85x)"
+              aria-label={
+                contextLabel
+                  ? `Escuchar ${contextLabel} despacio (0.85x)`
+                  : 'Escuchar objetivo despacio (0.85x)'
+              }
               title="Escuchar despacio (0.85x)"
               onClick={() => {
+                onBeforeAudio?.();
                 stopOwnPlayback();
                 void playRussianClip(targetAudioUrl, targetTextRu, 0.85);
               }}
@@ -457,6 +470,11 @@ export function PronunciationRecorder({
           <button
             type="button"
             className="btn btn-primary btn-compact"
+            aria-label={
+              contextLabel
+                ? `${recState === 'starting' ? 'Activando micro…' : 'Grabar mi voz'} (${contextLabel})`
+                : undefined
+            }
             disabled={recState === 'starting'}
             onClick={() => void startRecording()}
           >
